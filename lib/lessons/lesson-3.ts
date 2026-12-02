@@ -14,7 +14,7 @@ export const lesson3: Lesson = {
 
 (rule [(reachable ?from ?to) [?from :connected ?to]])
 (rule [(reachable ?from ?to) [?from :connected ?mid] (reachable ?mid ?to)])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'rule', columns: [], rows: [] },
       hints: [
         'The first rule is the base case.',
         'The second rule is recursive because it references `reachable` inside its own body.',

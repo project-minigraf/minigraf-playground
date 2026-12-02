@@ -1,6 +1,6 @@
 'use client'
 import { FREE_TUTOR_MODEL } from '@/lib/tutor-models'
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { NavBar } from './NavBar'
 import { ResizeHandle } from './ResizeHandle'
 import dynamic from 'next/dynamic'
@@ -40,22 +40,21 @@ const DEFAULT_CODE = `(transact [[:alice :friend :bob]
 export function AppShell() {
   const [mode, setMode] = useState<Mode>('sandbox')
   const [activeTutorialId, setActiveTutorialIdState] = useState<string | null>(null)
-  const [lessonStepGoal, setLessonStepGoal] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [leftWidthPct, setLeftWidthPct] = useState(66)
   const [editorValue, setEditorValue] = useState(DEFAULT_CODE)
   const [queryResult, setQueryResult] = useState<QueryResult | null>(null)
   const [queryError, setQueryError] = useState<string | null>(null)
   const [lastQuery, setLastQuery] = useState<string>('')
-  const [tutorPayload, setTutorPayload] = useState<string | null>(null)
+  const [tutorContext, setTutorContext] = useState<{ scope: object; payload: string } | null>(null)
   const [sessionPrefs, setSessionPrefsState] = useState<SessionPrefs | null>(null)
   const [prefsLoaded, setPrefsLoaded] = useState(false)
-  const [pendingOpenStepContext, setPendingOpenStepContext] = useState<{ instruction: string; code: string } | null>(null)
+  const [pendingOpenStepContext, setPendingOpenStepContext] = useState<{ lessonId: string; stepId: string; instruction: string; code: string } | null>(null)
   const [mobileTab, setMobileTab] = useState<MobileTab>('editor')
   const [isDesktop, setIsDesktop] = useState(true)
 
   const hashAppliedRef = useRef(false)
-  const lessonCompletedFiredRef = useRef<string | null>(null)
+  const attemptRef = useRef(0)
 
   useEffect(() => {
     const check = () => setIsDesktop(window.innerWidth >= 768)
@@ -112,19 +111,22 @@ export function AppShell() {
     })
   }, [])
 
-  const tutorialManager = useTutorial(activeTutorialId)
+  const tutorialManager = useTutorial(activeTutorialId, sessionPrefs?.activeLessonId, prefsLoaded)
   const { activeLessonId, completedStepsPerLesson } = tutorialManager
-  const { status, error: wasmError, query } = useMinigraf(
+  const engine = useMinigraf(
     mode === 'lessons' ? (tutorialManager.activeTutorial?.id ?? 'sandbox') : 'sandbox'
   )
+  const { status, error: wasmError, query } = engine
+  const queryScope = useMemo(() => ({ mode, tutorialId: tutorialManager.activeTutorial?.id, activeLessonId }),
+    [mode, tutorialManager.activeTutorial?.id, activeLessonId])
+  const scopeRef = useRef(queryScope)
+  useLayoutEffect(() => { scopeRef.current = queryScope }, [queryScope])
   const lessonRunner = useLesson(mode === 'lessons' ? activeLessonId : null)
 
   const handleModeChange = useCallback(async (m: Mode) => {
     setMode(m)
-    if (m !== 'lessons') {
-      setLessonStepGoal(null)
-    }
-    setTutorPayload(null)
+    setPendingOpenStepContext(null)
+    setTutorContext(null)
     const prefs: SessionPrefs = {
       provider: sessionPrefs?.provider ?? 'groq',
       model: sessionPrefs?.model ?? FREE_TUTOR_MODEL,
@@ -137,10 +139,9 @@ export function AppShell() {
 
   const handleActiveLessonChange = useCallback(async (id: string) => {
     trackEvent('lesson_started')
-    lessonCompletedFiredRef.current = null
     tutorialManager.setActiveLessonId(id)
-    setLessonStepGoal(null)
-    setTutorPayload(null)
+    setPendingOpenStepContext(null)
+    setTutorContext(null)
     const prefs: SessionPrefs = {
       provider: sessionPrefs?.provider ?? 'groq',
       model: sessionPrefs?.model ?? FREE_TUTOR_MODEL,
@@ -151,7 +152,7 @@ export function AppShell() {
     await setSessionPrefs(prefs)
   }, [tutorialManager, sessionPrefs, mode])
 
-  const [lessonReady, setLessonReady] = useState(false)
+  const lessonReady = lessonRunner.lesson?.id === activeLessonId && lessonRunner.totalSteps > 0
 
   useEffect(() => {
     if (lessonRunner.starterCode) {
@@ -159,94 +160,84 @@ export function AppShell() {
     }
   }, [lessonRunner.starterCode])
 
-  useEffect(() => {
-    if (lessonRunner.lesson && lessonRunner.totalSteps > 0) {
-      setLessonReady(true)
-    } else {
-      setLessonReady(false)
-    }
-  }, [lessonRunner.lesson, lessonRunner.totalSteps])
-
   const lessonIntroTrigger =
     mode === 'lessons'
       ? `${activeLessonId ?? 'none'}:${lessonRunner.currentStep?.id ?? 'no-step'}`
       : 'sandbox'
 
   useEffect(() => {
-    setPendingOpenStepContext(null)
-  }, [lessonIntroTrigger])
-
-  useEffect(() => {
-    if (activeLessonId && lessonRunner.completedSteps.length > 0) {
+    if (activeLessonId && lessonReady) {
       tutorialManager.setCompletedStepsPerLesson((prev) => ({
         ...prev,
         [activeLessonId]: lessonRunner.completedSteps,
       }))
     }
-  }, [activeLessonId, lessonRunner.completedSteps]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (
-      mode === 'lessons' &&
-      activeLessonId &&
-      lessonRunner.totalSteps > 0 &&
-      lessonRunner.completedSteps.length === lessonRunner.totalSteps &&
-      lessonCompletedFiredRef.current !== activeLessonId
-    ) {
-      lessonCompletedFiredRef.current = activeLessonId
-      trackEvent('lesson_completed')
-    }
-  }, [mode, activeLessonId, lessonRunner.completedSteps.length, lessonRunner.totalSteps])
+  }, [activeLessonId, lessonReady, lessonRunner.completedSteps]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleResult = useCallback(async (result: QueryResult, queryCode?: string) => {
+    if (scopeRef.current !== queryScope) return
+    const attempt = ++attemptRef.current
     setQueryResult(result)
     setQueryError(null)
     trackEvent('query_run')
     const nextQuery = queryCode ?? lastQuery
     if (queryCode) setLastQuery(queryCode)
 
-    if (nextQuery) {
-      setTutorPayload(
-        buildNarratePayload(
-          buildTutorContext({
-            query: nextQuery,
-            result,
-            error: null,
-            lessonStep: mode === 'lessons' ? lessonRunner.currentStep : null,
-            conversationHistory: [],
+    const step = lessonRunner.currentStep
+    let accepted: boolean | undefined
+    if (mode === 'lessons' && lessonReady && activeLessonId && step) {
+      accepted = await lessonRunner.submitResult(result, () => {
+        if (!step.expectedResult) {
+          setPendingOpenStepContext({
+            lessonId: activeLessonId,
+            stepId: step.id,
+            instruction: step.instruction,
+            code: queryCode ?? editorValue,
           })
-        )
-      )
+        }
+        if (lessonRunner.completedSteps.length + 1 === lessonRunner.totalSteps) {
+          trackEvent('lesson_completed')
+        }
+      })
     }
 
-    if (mode === 'lessons' && lessonRunner.currentStep && !lessonRunner.currentStep.expectedResult) {
-      setPendingOpenStepContext({ instruction: lessonRunner.currentStep.instruction, code: editorValue })
+    if (scopeRef.current !== queryScope || attemptRef.current !== attempt) return
+    if (nextQuery) {
+      setTutorContext({
+        scope: queryScope,
+        payload: buildNarratePayload(buildTutorContext({
+          query: nextQuery,
+          result,
+          error: null,
+          lessonStep: mode === 'lessons' ? step : null,
+          lessonAccepted: accepted,
+          conversationHistory: [],
+        })),
+      })
     }
-
-    if (mode === 'lessons' && activeLessonId) {
-      await lessonRunner.submitResult(result)
-    }
-  }, [lastQuery, mode, activeLessonId, lessonRunner, editorValue])
+  }, [lastQuery, mode, activeLessonId, lessonReady, lessonRunner, editorValue, queryScope])
 
   const handleError = useCallback((error: string, queryCode?: string) => {
+    if (scopeRef.current !== queryScope) return
+    attemptRef.current++
     const nextQuery = queryCode ?? lastQuery
     if (queryCode) setLastQuery(queryCode)
     setQueryError(error)
     setQueryResult(null)
     if (nextQuery) {
-      setTutorPayload(
-        buildNarratePayload(
-          buildTutorContext({
-            query: nextQuery,
-            result: null,
-            error,
-            lessonStep: mode === 'lessons' ? lessonRunner.currentStep : null,
-            conversationHistory: [],
-          })
-        )
-      )
+      setTutorContext({
+        scope: queryScope,
+        payload: buildNarratePayload(buildTutorContext({
+          query: nextQuery,
+          result: null,
+          error,
+          lessonStep: mode === 'lessons' ? lessonRunner.currentStep : null,
+          lessonAccepted: mode === 'lessons' && lessonRunner.currentStep ? false : undefined,
+          conversationHistory: [],
+        })),
+      })
     }
-  }, [lastQuery, mode, lessonRunner.currentStep])
+  }, [lastQuery, mode, lessonRunner.currentStep, queryScope])
 
   const handleRunQueryFromChat = useCallback((code: string) => {
     if (status !== 'ready') return
@@ -322,6 +313,7 @@ export function AppShell() {
           {/* Editor — hidden on mobile results tab */}
           <div className={`${mobileTab === 'results' ? 'hidden md:flex' : 'flex'} flex-1 overflow-hidden`}>
             <QueryEditor
+              engine={engine}
               value={editorValue}
               onChange={setEditorValue}
               onResult={handleResult}
@@ -351,15 +343,25 @@ export function AppShell() {
             provider={sessionPrefs?.provider ?? 'groq'}
             model={sessionPrefs?.model ?? FREE_TUTOR_MODEL}
             systemPrompt={buildSystemPrompt({
-              lessonStepGoal: lessonRunner.currentStep?.instruction ?? lessonStepGoal,
-              progress: lessonRunner.completedSteps
+              lesson: mode === 'lessons' && lessonReady && lessonRunner.lesson ? {
+                title: lessonRunner.lesson.title,
+                totalSteps: lessonRunner.totalSteps,
+                completedCount: lessonRunner.completedSteps.length,
+                currentStep: lessonRunner.currentStep?.instruction ?? null,
+              } : null,
             })}
-            tutorPayload={tutorPayload}
-            introContext={mode === 'lessons' && activeLessonId && tutorialManager.activeTutorial ? {
-              lessonTitle: lessonRunner.lesson?.title ?? '',
-              lessonGoals: tutorialManager.activeTutorial.goals,
-              currentStep: lessonRunner.currentStep?.instruction ?? undefined,
-              completedOpenStep: pendingOpenStepContext ?? undefined,
+            tutorPayload={tutorContext?.scope === queryScope ? tutorContext.payload : null}
+            chatReady={prefsLoaded && (mode !== 'lessons' || lessonReady)}
+            introContext={mode === 'lessons' && lessonReady && lessonRunner.lesson ? {
+              lessonTitle: lessonRunner.lesson.title,
+              lessonGoals: tutorialManager.activeTutorial?.goals,
+              currentStep: lessonRunner.currentStep?.instruction,
+              completedCount: lessonRunner.completedSteps.length,
+              lessonComplete: lessonRunner.isComplete,
+              completedOpenStep: pendingOpenStepContext?.lessonId === activeLessonId &&
+                lessonRunner.completedSteps.includes(pendingOpenStepContext.stepId) &&
+                lessonRunner.lesson.steps[lessonRunner.stepIndex - 1]?.id === pendingOpenStepContext.stepId
+                ? pendingOpenStepContext : undefined,
             } : undefined}
             introEnabled={prefsLoaded && (mode !== 'lessons' ? true : lessonReady)}
             introTrigger={lessonIntroTrigger}

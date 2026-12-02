@@ -12,6 +12,11 @@ describe('normalizeExecutionResults', () => {
     })
   })
 
+  it('retains rule-registration evidence when setup runs a mutation and a rule', () => {
+    expect(normalizeExecutionResults(['{"transacted":1}', '{"ok":true}'], 5))
+      .toMatchObject({ kind: 'mutation', registeredRule: true })
+  })
+
   it('returns the last query result when a run mixes mutations and queries', () => {
     expect(
       normalizeExecutionResults(

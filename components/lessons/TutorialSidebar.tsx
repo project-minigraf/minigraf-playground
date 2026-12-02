@@ -135,7 +135,7 @@ export function TutorialSidebar({
               </button>
               {active && totalSteps > 0 && (
                 <div className="px-3 pb-1 text-xs text-gray-600">
-                  Step {currentStepIndex + 1}/{totalSteps}
+                  {complete ? `Completed ${totalSteps}/${totalSteps} steps` : `Step ${currentStepIndex + 1}/${totalSteps}`}
                 </div>
               )}
             </li>

@@ -11,7 +11,7 @@ export const lesson1: Lesson = {
       starterCode: `(transact [[:alice :friend :bob]])
 (transact [[:alice :friend :carol]
            [:bob :friend :dave]])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'mutation', columns: [], rows: [] },
       hints: [
         'Hit the ▶ Run button to execute the transaction.',
         'Facts are triples like `[:alice :friend :bob]` inside `(transact [...])`.',

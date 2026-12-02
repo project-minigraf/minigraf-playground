@@ -82,4 +82,16 @@ describe('useTutorial', () => {
     const { result } = renderHook(() => useTutorial('basic-datalog'))
     await waitFor(() => expect(result.current.activeLessonId).toBe('lesson-1'))
   })
+  it('loads the saved tutorial and valid lesson when preferences arrive after mount', async () => {
+    const { result, rerender } = renderHook(
+      ({ tutorialId, lessonId, ready }: { tutorialId: string | null; lessonId?: string; ready: boolean }) =>
+        useTutorial(tutorialId, lessonId, ready),
+      { initialProps: { tutorialId: null, ready: false } as { tutorialId: string | null; lessonId?: string; ready: boolean } },
+    )
+    expect(result.current.activeLessonId).toBeNull()
+    rerender({ tutorialId: 'marketplace', lessonId: 'mp-lesson-1', ready: true })
+    await waitFor(() => expect(result.current.activeLessonId).toBe('mp-lesson-1'))
+    expect(result.current.activeTutorial?.id).toBe('marketplace')
+  })
+
 })

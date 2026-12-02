@@ -12,6 +12,7 @@ let mockLessonRunner: {
   completedSteps: string[]
   stepIndex: number
   totalSteps: number
+  isComplete: boolean
   submitResult: jest.Mock
 } = {
   lesson: { id: 'lesson-1', title: 'Lesson 1', description: '', steps: [{ id: 'step-1' }, { id: 'step-2' }] },
@@ -20,6 +21,7 @@ let mockLessonRunner: {
   completedSteps: [],
   stepIndex: 0,
   totalSteps: 2,
+  isComplete: false,
   submitResult: jest.fn(),
 }
 
@@ -114,6 +116,7 @@ describe('AppShell lesson intro trigger', () => {
       completedSteps: [],
       stepIndex: 0,
       totalSteps: 2,
+      isComplete: false,
       submitResult: jest.fn(),
     }
   })
@@ -180,6 +183,7 @@ describe('AppShell lesson intro trigger', () => {
   it('passes completedOpenStep into introContext when an open-ended step completes', async () => {
     mockLessonRunner = {
       ...mockLessonRunner,
+      lesson: { ...mockLessonRunner.lesson, steps: [{ id: 'step-open' }, { id: 'step-2' }] },
       currentStep: {
         id: 'step-open',
         instruction: 'Model your own dataset.',
@@ -188,7 +192,15 @@ describe('AppShell lesson intro trigger', () => {
         successMessage: 'Great!',
         // no expectedResult → open-ended
       },
-      submitResult: jest.fn().mockResolvedValue(true),
+      submitResult: jest.fn(async (_result, onAccepted?: () => void) => {
+        onAccepted?.()
+        mockLessonRunner = {
+          ...mockLessonRunner,
+          completedSteps: ['step-open'],
+          stepIndex: 1,
+        }
+        return true
+      }),
     }
 
     const { getByTestId } = render(<AppShell />)
@@ -205,9 +217,9 @@ describe('AppShell lesson intro trigger', () => {
       const latestProps = chatPanelSpy.mock.calls.at(-1)?.[0] as {
         introContext?: { completedOpenStep?: { instruction: string; code: string } }
       }
-      expect(latestProps.introContext?.completedOpenStep).toEqual({
+      expect(latestProps.introContext?.completedOpenStep).toMatchObject({
         instruction: 'Model your own dataset.',
-        code: expect.any(String),
+        code: '(transact [[:a :b :c]])',
       })
     })
   })

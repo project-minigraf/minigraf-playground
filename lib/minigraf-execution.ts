@@ -85,6 +85,7 @@ export function normalizeExecutionResults(rawResults: string[], executionTimeMs:
   if (sawMutation) {
     return {
       kind: 'mutation',
+      ...(sawRule && { registeredRule: true as const }),
       columns: [],
       rows: [],
       executionTimeMs,

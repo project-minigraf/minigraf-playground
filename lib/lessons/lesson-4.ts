@@ -10,7 +10,7 @@ export const lesson4: Lesson = {
       instruction: `## Step 1: Assert a fact with a valid-time range\n\nMinigraf tracks both transaction time and valid time. Run this transaction to say Alice worked at Acme from 2020 through 2023.`,
       starterCode: `(transact {:valid-from "2020-01-01" :valid-to "2023-12-31"}
   [[:alice :company :acme]])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'mutation', columns: [], rows: [] },
       hints: [
         'Use `(transact {:valid-from "...\" :valid-to "..."} [facts])` for valid-time assertions.',
         'The valid-time range describes when the fact was true in the world.',

@@ -1,5 +1,6 @@
 import { renderHook, act, waitFor, cleanup } from '@testing-library/react'
 import { useLesson } from '@/hooks/useLesson'
+import { getLessonProgress, setLessonProgress } from '@/lib/storage'
 
 beforeEach(() => {
   cleanup()
@@ -85,6 +86,45 @@ describe('useLesson', () => {
     expect(result.current.currentStep?.id).toBe('step-1')
   })
 
+  it('does not expose stale progress while switching lessons or leaving lesson mode', async () => {
+    const { result, rerender } = renderHook(({ id }: { id: string | null }) => useLesson(id), {
+      initialProps: { id: 'test-lesson' as string | null },
+    })
+    await waitFor(() => expect(result.current.currentStep?.id).toBe('step-1'))
+    rerender({ id: null })
+    expect(result.current.completedSteps).toEqual([])
+    expect(result.current.currentStep).toBeNull()
+    expect(result.current.lesson).toBeNull()
+  })
+
+  it('resumes the first unfinished step and does not reopen an already-complete lesson', async () => {
+    const restored = jest.mocked(getLessonProgress)
+    restored.mockResolvedValueOnce({ completedSteps: ['obsolete', 'step-1', 'step-1'] })
+    const first = renderHook(() => useLesson('test-lesson'))
+    await waitFor(() => expect(first.result.current.currentStep?.id).toBe('step-2'))
+    expect(first.result.current.completedSteps).toEqual(['step-1'])
+    first.unmount()
+
+    restored.mockResolvedValueOnce({ completedSteps: ['step-2', 'step-1'] })
+    const second = renderHook(() => useLesson('test-lesson'))
+    await waitFor(() => expect(second.result.current.completedSteps).toHaveLength(2))
+    expect(second.result.current.currentStep).toBeNull()
+    expect(second.result.current.isComplete).toBe(true)
+  })
+
+  it('accepts concurrent submissions for a step at most once', async () => {
+    const { result } = renderHook(() => useLesson('test-lesson'))
+    await waitFor(() => expect(result.current.currentStep?.id).toBe('step-1'))
+    jest.mocked(setLessonProgress).mockClear()
+    await act(async () => {
+      const submit = result.current.submitResult
+      const answer = { columns: ['?x'], rows: [['bob']], executionTimeMs: 1 }
+      expect(await Promise.all([submit(answer), submit(answer)])).toEqual([true, false])
+    })
+    expect(result.current.currentStep?.id).toBe('step-2')
+    expect(setLessonProgress).toHaveBeenCalledTimes(1)
+  })
+
   it('returns null lesson when lessonId is null', async () => {
     const { result } = renderHook(() => useLesson(null))
     await waitFor(() => expect(result.current.lesson).toBeNull())
@@ -105,6 +145,21 @@ describe('useLesson', () => {
     })
     await waitFor(() => expect(result.current.completedSteps).toContain('step-1'))
     expect(result.current.completedSteps).toContain('step-1')
+  })
+
+  it('does not accept a mutation for a query step or an empty execution for an open-ended step', async () => {
+    const { result } = renderHook(() => useLesson('test-lesson'))
+    await waitFor(() => expect(result.current.currentStep?.id).toBe('step-1'))
+    await act(async () => {
+      expect(await result.current.submitResult({ kind: 'mutation', columns: ['?x'], rows: [['bob']], executionTimeMs: 1 })).toBe(false)
+      expect(await result.current.submitResult({ kind: 'query', columns: ['?friend'], rows: [['bob']], executionTimeMs: 1 })).toBe(true)
+    })
+    const onAccepted = jest.fn()
+    await act(async () => {
+      expect(await result.current.submitResult({ kind: 'empty', columns: [], rows: [], executionTimeMs: 1 }, onAccepted)).toBe(false)
+    })
+    expect(onAccepted).not.toHaveBeenCalled()
+    expect(result.current.currentStep?.id).toBe('step-2')
   })
 
   it('marks an open-ended step complete and advances past the lesson', async () => {
