@@ -10,7 +10,7 @@ import { encodeQuery } from '@/lib/share'
 import { visualizerUrl } from '@/lib/visualizer'
 import { trackEvent } from '@/lib/analytics'
 
-// CodeMirror state machinery for error line highlighting
+// CodeMirror state for highlighting the line with a query error
 const addErrorLine = StateEffect.define<number>()   // 1-based line number
 const clearErrorLine = StateEffect.define<null>()
 

@@ -335,11 +335,9 @@ Match 1 (United vs City) was initially recorded as 2-1 in transaction 4. Transac
     },
     {
       id: 'sl2-s3',
-      instruction: `## Step 3: Combine both axes for a complete audit
+      instruction: `## Step 3: Compare earlier and current records
 
-Combining \`:as-of N\` with \`:valid-at "date"\` answers "what did the database believe at transaction N about the world on date D?" — the gold standard for temporal audits.
-
-At transaction 2 only Leo's United stint (valid until 2025-06-30) has been recorded. The City transfer (tx 3) has not been applied yet, so querying Leo's club at 2025-09-01 at that early snapshot returns nothing. The current view includes all transactions and correctly shows City.`,
+At transaction 2, asking for Leo's club on September 1, 2025 returns no club. Transaction 3 records his move, so the latest view shows City for that date.`,
       starterCode: `${SETUP_L2}
 
 ; At tx 2, Leo's City contract (tx 3) had not been applied.
@@ -361,7 +359,7 @@ At transaction 2 only Leo's United stint (valid until 2025-06-30) has been recor
         'At `:as-of 2`, the database only knows transactions 1 and 2. Transaction 3 (the City open-ended fact) has not been applied, so no club fact covers 2025-09-01.',
         'The current view includes all 6 transactions. Transaction 3 asserts `:leo :player/club :city` from 2025-07-01 with no valid-to, so it covers 2025-09-01.',
       ],
-      successMessage: 'Bi-temporal audit complete: empty at the tx-2 snapshot, :city in the current view.',
+      successMessage: 'Transaction 2 shows no club on that date. The latest view shows :city.',
     },
     {
       id: 'sl2-s4',
@@ -395,7 +393,7 @@ This step is open-ended — the tutor will give feedback.`,
 const lesson3: Lesson = {
   id: 'sports-league-3',
   title: 'Recursive transfer chains',
-  description: 'Trace which clubs are connected through the mid-season player transfer network.',
+  description: 'Follow mid-season transfers to see which clubs are connected.',
   steps: [
     {
       id: 'sl3-s1',
@@ -500,7 +498,7 @@ This step is open-ended — the tutor will give feedback.`,
 const lesson4: Lesson = {
   id: 'sports-league-4',
   title: 'Negation',
-  description: 'Use not and not-join to find players and clubs defined by the absence of a fact.',
+  description: 'Use not and not-join to find players without a former club and clubs without a win.',
   steps: [
     {
       id: 'sl4-s1',
