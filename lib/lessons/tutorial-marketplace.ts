@@ -172,7 +172,7 @@ const SETUP_L2 = `; Sellers
 const lesson2: Lesson = {
   id: 'marketplace-2',
   title: 'Temporal price queries',
-  description: 'Use valid-time snapshots to inspect historical seller pricing and compare which seller was cheapest on a given date.',
+  description: 'Find each seller\'s price on a given date and compare them.',
   steps: [
     {
       id: 'm2-s1',
@@ -299,7 +299,7 @@ This step is open-ended — the tutor will give feedback.`,
 const lesson1: Lesson = {
   id: 'marketplace-1',
   title: 'Multi-seller joins',
-  description: 'Query across sellers, products, and orders using multi-hop joins and expression clause filters.',
+  description: 'Join sellers, products, and orders, then filter the results with an expression.',
   steps: [
     {
       id: 'm1-s1',
@@ -357,7 +357,7 @@ Add a keyword literal clause to restrict results to a single seller. Placing \`[
       id: 'm1-s3',
       instruction: `## Step 3: Compare prices across sellers
 
-The listing entity bridges a seller to a product with a price. Query all listings to see every seller's price for every product, then add an expression clause \`[(< ?price 300)]\` to surface only the budget items.`,
+A listing names a seller, a product, and its price. Query all listings, then add \`[(< ?price 300)]\` to show only listings under 300.`,
       starterCode: `${SETUP}
 
 (query [:find ?seller-name ?product-name ?price
@@ -511,7 +511,7 @@ This step is open-ended — the tutor will give feedback.`,
 const lesson4: Lesson = {
   id: 'marketplace-4',
   title: 'Negation across sellers',
-  description: 'Use not and not-join to find products, sellers, and customers defined by the absence of a relationship.',
+  description: 'Use not and not-join to find products a seller does not list, sellers without delivered orders, and customers without placed orders.',
   steps: [
     {
       id: 'm4-s1',
@@ -606,15 +606,15 @@ This step is open-ended — the tutor will give feedback.`,
         'Alice has a placed order (order-a2) and Clara has order-c1 (:placed) — both should be excluded.',
         'Ben only has order-b1 (:delivered) — he has no placed order so he survives.',
       ],
-      successMessage: 'You used not-join to find customers defined by the absence of a relationship.',
+      successMessage: 'The query found customers with no placed orders.',
     },
   ],
 }
 
 const lesson5: Lesson = {
   id: 'marketplace-5',
-  title: 'Disjunction and synthesis',
-  description: 'Use or and or-join to match across seller alternatives, then combine with negation in a single synthesis query.',
+  title: 'OR queries and negation',
+  description: 'Use or and or-join to match either seller, then use not to exclude delivered orders.',
   steps: [
     {
       id: 'm5-s1',
@@ -681,7 +681,7 @@ Define a rule that identifies third-party sellers (TechSource or GadgetHaus) usi
       id: 'm5-s3',
       instruction: `## Step 3: Combine negation and disjunction
 
-Find orders from Corestore Direct OR GadgetHaus that have NOT yet been delivered. This combines \`or\` (for the seller alternatives) and \`not\` (for the status absence) in a single \`:where\` clause.`,
+Use \`or\` to match orders from Corestore Direct or GadgetHaus. Use \`not\` to exclude delivered orders.`,
       starterCode: `${SETUP}
 
 (query [:find ?customer-name ?seller-name ?status
@@ -704,7 +704,7 @@ Find orders from Corestore Direct OR GadgetHaus that have NOT yet been delivered
         'order-a1 (Alice × Corestore Direct × :delivered) is excluded by the `not` clause even though it matches the `or`.',
         '`or` and `not` are independent clauses in `:where` — they both apply to every candidate binding.',
       ],
-      successMessage: 'Two pending orders surfaced by combining disjunction and negation in one query.',
+      successMessage: 'The query found two pending orders.',
     },
     {
       id: 'm5-s4',
@@ -736,7 +736,7 @@ This step is open-ended — the tutor will give feedback.`,
 export const tutorialMarketplace: Tutorial = {
   id: 'marketplace',
   title: 'Corestore Marketplace',
-  description: 'Model a multi-seller e-commerce platform with temporal price tracking.',
+  description: 'Build a marketplace where several sellers list the same products and prices change over time.',
   goals: 'multi-seller joins, temporal price comparison, aggregates per seller, negation, and disjunction',
   prerequisiteTutorialId: 'basic-datalog',
   lessons: [lesson1, lesson2, lesson3, lesson4, lesson5],

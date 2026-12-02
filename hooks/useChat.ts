@@ -56,7 +56,7 @@ export function useChat() {
 
     try {
       if (apiKey && provider !== 'anthropic') {
-        // BYOK path: call provider directly from browser (non-Anthropic only)
+        // With your own key, the browser calls the provider directly unless it is Anthropic.
         // Anthropic does not support browser CORS; it is proxied below instead
         const allMessages = systemPrompt
           ? [{ role: 'system', content: systemPrompt }, ...messages.map(m => ({ role: m.role, content: m.content })), { role: 'user', content }]
@@ -96,7 +96,7 @@ export function useChat() {
         const assistantMsg: ChatMessage = { role: 'assistant', content: text, timestamp: Date.now() }
         setMessages((prev) => [...prev, assistantMsg])
       } else {
-        // Proxy path: Anthropic BYOK (relayed server-side) OR anonymous Groq fallback
+        // The proxy handles requests that use an Anthropic key or the free Groq option.
         const allMessages = systemPrompt
           ? [{ role: 'system' as const, content: systemPrompt }, ...messages.map(m => ({ role: m.role, content: m.content })), { role: 'user' as const, content }]
           : [...messages.map(m => ({ role: m.role, content: m.content })), { role: 'user' as const, content }]
