@@ -4,11 +4,11 @@ export default function TermsPage() {
   return (
     <main className="max-w-2xl mx-auto py-16 px-6 text-gray-300 space-y-8">
       <h1 className="text-2xl font-bold text-white">Terms &amp; Conditions</h1>
-      <p className="text-sm text-gray-500">Last updated: June 2026</p>
+      <p className="text-sm text-gray-500">Last updated: December 2026</p>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-white">What stays in your browser</h2>
-        <p>The following is stored exclusively in your browser&apos;s IndexedDB and is never transmitted to our servers:</p>
+        <h2 className="text-lg font-semibold text-white">What is saved in your browser</h2>
+        <p>The Playground saves the following in your browser&apos;s IndexedDB:</p>
         <ul className="list-disc list-inside space-y-1 text-sm">
           <li>Your API keys for Anthropic, OpenAI, Google, xAI, and Groq</li>
           <li>Your graph state (Datalog facts and rules you have asserted)</li>
@@ -20,8 +20,9 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-white">What gets sent to third parties</h2>
-        <p className="text-sm">When you use the AI tutor, your queries, chat messages, and lesson context are sent to the LLM provider you have selected. If you have not provided your own API key, a Groq-based anonymous fallback is used.</p>
+        <h2 className="text-lg font-semibold text-white">What the tutor sends</h2>
+        <p className="text-sm">Tutor requests can include your current message, earlier messages, queries, and lesson context. The browser sends requests that use an OpenAI, Google, or xAI key directly to that provider. Requests that use an Anthropic key go through the Playground server, which sends the key and request to Anthropic.</p>
+        <p className="text-sm">The free Groq option sends requests to Groq through the Playground server and does not need your own key. The server uses a cookie that lasts up to seven days to track the free quota. If you save a Groq key, the tutor currently sends it to the Playground server in a request header.</p>
         <p className="text-sm">Each provider processes this data under their own privacy policy:</p>
         <ul className="list-disc list-inside space-y-1 text-sm">
           <li><a href="https://www.anthropic.com/legal/privacy" className="text-blue-400 underline" target="_blank" rel="noopener noreferrer">Anthropic Privacy Policy</a></li>
