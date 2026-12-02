@@ -27,5 +27,4 @@ The link puts the code after `#`, in the URL fragment. Browsers do not send frag
 
 ## Privacy
 
-Your API key never leaves your browser. All graph state and conversation history
-are stored locally in IndexedDB. Nothing is sent to this app's servers.
+The Playground saves your graph, tutor history, and API keys in your browser's IndexedDB. Tutor requests can include earlier messages, queries, and lesson context. Requests that use an OpenAI, Google, or xAI key go directly to that provider. Requests to Anthropic go through the Playground server with your Anthropic key. The free Groq option also uses the Playground server but does not need a personal key. If you save a Groq key, the tutor currently sends it to the Playground server in a request header. See the [Terms](https://minigraf-playground.vercel.app/terms) for details.
