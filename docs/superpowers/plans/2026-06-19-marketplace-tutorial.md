@@ -336,7 +336,7 @@ Add a keyword literal clause to restrict results to a single seller. Placing \`[
       id: 'm1-s3',
       instruction: `## Step 3: Compare prices across sellers
 
-The listing entity bridges a seller to a product with a price. Query all listings to see every seller's price for every product, then add an expression clause \`[(< ?price 300)]\` to surface only the budget items.`,
+A listing names a seller, a product, and its price. Query all listings, then add \`[(< ?price 300)]\` to show only listings under 300.`,
       starterCode: `${SETUP}
 
 (query [:find ?seller-name ?product-name ?price
@@ -1059,7 +1059,7 @@ git commit -m "feat: add marketplace lesson 4 — negation across sellers"
 
 ---
 
-## Task 5 — Lesson 5: Disjunction and synthesis
+## Task 5 — Lesson 5: OR queries and negation
 
 **Files:**
 - Modify: `lib/lessons/tutorial-marketplace.ts`
@@ -1070,7 +1070,7 @@ git commit -m "feat: add marketplace lesson 4 — negation across sellers"
 Add inside `describe('marketplace tutorial')` in `__tests__/lib/lessons.test.ts`:
 
 ```typescript
-describe('lesson 5 — disjunction and synthesis', () => {
+describe('lesson 5 — OR queries and negation', () => {
   it('exists with correct id', () => {
     expect(marketplace.lessons.find((l) => l.id === 'marketplace-5')).toBeDefined()
   })
@@ -1113,8 +1113,8 @@ Add after `lesson4`:
 ```typescript
 const lesson5: Lesson = {
   id: 'marketplace-5',
-  title: 'Disjunction and synthesis',
-  description: 'Use or and or-join to match across seller alternatives, then combine with negation in a single synthesis query.',
+  title: 'OR queries and negation',
+  description: 'Use or and or-join to match either seller, then use not to exclude delivered orders.',
   steps: [
     {
       id: 'm5-s1',
