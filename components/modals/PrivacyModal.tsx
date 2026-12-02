@@ -22,16 +22,14 @@ export function PrivacyModal() {
       <div className="max-w-md w-full bg-gray-900 rounded-xl p-6 space-y-4 text-sm text-gray-300">
         <h2 className="text-lg font-semibold text-white">Before you start</h2>
         <p>
-          <strong className="text-white">Your API keys are stored only in this browser</strong>{' '}
-          (IndexedDB) and are never stored on our servers.
+          The Playground saves API keys and chat history in this browser. Tutor
+          requests can include earlier messages, queries, and lesson context.
         </p>
         <p>
-          When you use AI features, your key and messages are sent to the LLM provider
-          you choose. For most providers (OpenAI, Google, xAI, Groq) this happens
-          directly from your browser. <strong className="text-white">Anthropic is the
-          exception:</strong> because their API does not support direct browser access,
-          your key and messages are relayed through our server in transit — they are
-          never logged or stored server-side.
+          Requests with an OpenAI, Google, or xAI key go directly to that provider.
+          Anthropic keys and requests go through the Playground server. The free
+          Groq option also uses the server and needs no personal key. If you save a
+          Groq key, tutor requests currently send it to the Playground server.
         </p>
         <p>
           Each provider processes your data under their own privacy policy.
