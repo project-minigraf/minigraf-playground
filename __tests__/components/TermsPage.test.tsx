@@ -11,7 +11,7 @@ describe('TermsPage', () => {
   })
 
   it('shows the last updated date', () => {
-    expect(screen.getByText(/june 2026/i)).toBeInTheDocument()
+    expect(screen.getByText(/last updated: december 2026/i)).toBeInTheDocument()
   })
 
   it('lists all 5 local data types', () => {
