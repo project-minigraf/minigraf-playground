@@ -166,11 +166,12 @@ All historical price queries use `:valid-at`. `:as-of` is not introduced in this
 
 ---
 
-### Lesson 5 — Disjunction and synthesis
+### Lesson 5 — OR queries and negation
 
 **id:** `marketplace-5`  
-**title:** Disjunction and synthesis  
-**description:** Use `or` and `or-join` to match across seller alternatives, then combine with negation in a single synthesis query.
+**title:** OR queries and negation
+
+**description:** Use `or` and `or-join` to match either seller, then use `not` to exclude delivered orders.
 
 | Step | id | Concept | Expected result |
 |---|---|---|---|

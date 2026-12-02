@@ -94,7 +94,7 @@ export async function loadMinigraf(dbName: string) {
 }
 ```
 
-The `dbName` parameter is the only change. Sandbox mode uses `BrowserDb.open('minigraf-sandbox')` — a deliberate rename from the current hardcoded `'minigraf'`. This is a one-time breaking change: any facts a user transacted in sandbox mode before this change will not carry over. Since sandbox state is ephemeral and tutorial-by-design, this is acceptable and requires no migration.
+The only code change here is the `dbName` parameter. Sandbox mode opens `'minigraf-sandbox'` instead of `'minigraf'`. Previously saved sandbox facts do not carry over. The sandbox is for practice, so this change does not migrate them.
 
 ### `hooks/useMinigraf.ts` — LRU instance cache
 
@@ -200,7 +200,7 @@ Tutorial switching is a sidebar concern, not a navbar concern.
 
 ### No new modals
 
-The dropdown handles tutorial selection inline — no additional modal surface.
+Choose the tutorial in the dropdown without opening a dialog.
 
 ---
 
