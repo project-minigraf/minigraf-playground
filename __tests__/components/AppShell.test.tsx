@@ -3,7 +3,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import type { LessonStep } from '@/lib/types'
 
 const setSessionPrefsMock = jest.fn().mockResolvedValue(undefined)
-const lessonSidebarSpy = jest.fn(() => <div>TutorialSidebar</div>)
+const lessonSidebarSpy = jest.fn((_props: unknown) => <div>TutorialSidebar</div>)
 
 let mockLessonRunner: {
   lesson: { id: string; title: string; description: string; steps: { id: string }[] }
@@ -62,7 +62,7 @@ jest.mock('@/components/settings/SettingsDrawer', () => ({
   SettingsDrawer: () => <div>SettingsDrawer</div>,
 }))
 
-const chatPanelSpy = jest.fn(() => <div>ChatPanel</div>)
+const chatPanelSpy = jest.fn((_props: unknown) => <div>ChatPanel</div>)
 jest.mock('@/components/chat/ChatPanel', () => ({
   ChatPanel: (props: unknown) => chatPanelSpy(props),
 }))
@@ -70,7 +70,7 @@ jest.mock('@/components/chat/ChatPanel', () => ({
 jest.mock('@/lib/storage', () => ({
   getSessionPrefs: jest.fn().mockResolvedValue({
     provider: 'groq',
-    model: 'qwen/qwen3.6-27b',
+    model: 'qwen/qwen3.8-27b',
     mode: 'lessons',
     activeLessonId: 'lesson-1',
   }),

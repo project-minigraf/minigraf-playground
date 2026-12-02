@@ -1,4 +1,5 @@
 import { streamText } from 'ai'
+import { FREE_TUTOR_MODEL, tutorModel } from '@/lib/tutor-models'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGroq } from '@ai-sdk/groq'
 import { SignJWT, jwtVerify } from 'jose'
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
     userKey?: string  // Only accepted when provider === 'anthropic' (CORS prevents direct browser calls)
   }
 
-  const { messages, provider = 'groq', model = 'qwen/qwen3.6-27b', systemPrompt, test, userKey } = body
+  const { messages, provider = 'groq', model, systemPrompt, test, userKey } = body
 
   // userKey is only accepted for Anthropic — all other providers must call their APIs directly from the browser
   if (userKey && provider !== 'anthropic') {
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
     const allMessages = systemPrompt
       ? [{ role: 'system' as const, content: systemPrompt }, ...(messages ?? [])]
       : messages ?? []
-    const llm = createAnthropic({ apiKey: userKey })(model)
+    const llm = createAnthropic({ apiKey: userKey })(tutorModel('anthropic', model))
     const result = await streamText({ model: llm, messages: allMessages })
     return result.toTextStreamResponse()
   }
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
     ? [{ role: 'system' as const, content: systemPrompt }, ...(messages ?? [])]
     : messages ?? []
 
-  const llm = createGroq({ apiKey: process.env.GROQ_API_KEY ?? '' })(model)
+  const llm = createGroq({ apiKey: process.env.GROQ_API_KEY ?? '' })(FREE_TUTOR_MODEL)
   const result = await streamText({ model: llm, messages: allMessages })
   const response = result.toTextStreamResponse()
 

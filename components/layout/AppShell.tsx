@@ -1,4 +1,5 @@
 'use client'
+import { FREE_TUTOR_MODEL } from '@/lib/tutor-models'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { NavBar } from './NavBar'
 import { ResizeHandle } from './ResizeHandle'
@@ -126,7 +127,7 @@ export function AppShell() {
     setTutorPayload(null)
     const prefs: SessionPrefs = {
       provider: sessionPrefs?.provider ?? 'groq',
-      model: sessionPrefs?.model ?? 'qwen/qwen3.6-27b',
+      model: sessionPrefs?.model ?? FREE_TUTOR_MODEL,
       mode: m,
       activeLessonId: tutorialManager.activeLessonId ?? undefined,
       activeTutorialId: tutorialManager.activeTutorial?.id ?? undefined,
@@ -142,7 +143,7 @@ export function AppShell() {
     setTutorPayload(null)
     const prefs: SessionPrefs = {
       provider: sessionPrefs?.provider ?? 'groq',
-      model: sessionPrefs?.model ?? '',
+      model: sessionPrefs?.model ?? FREE_TUTOR_MODEL,
       mode,
       activeLessonId: id,
       activeTutorialId: tutorialManager.activeTutorial?.id ?? undefined,
@@ -348,7 +349,7 @@ export function AppShell() {
           <ChatPanel
             chatKey={mode === 'lessons' ? (activeLessonId ?? 'sandbox') : 'sandbox'}
             provider={sessionPrefs?.provider ?? 'groq'}
-            model={sessionPrefs?.model ?? 'qwen/qwen3.6-27b'}
+            model={sessionPrefs?.model ?? FREE_TUTOR_MODEL}
             systemPrompt={buildSystemPrompt({
               lessonStepGoal: lessonRunner.currentStep?.instruction ?? lessonStepGoal,
               progress: lessonRunner.completedSteps

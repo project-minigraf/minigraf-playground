@@ -1,4 +1,5 @@
 'use client'
+import { tutorRequestBody, tutorResponseText } from '@/lib/tutor-models'
 import { useState, useRef } from 'react'
 import type { ChatMessage, Provider } from '@/lib/types'
 
@@ -24,17 +25,6 @@ function getProviderUrl(provider: Provider, model: string, apiKey?: string): str
   }
 }
 
-function getProviderBody(provider: Provider, messages: { role: string; content: string }[], model: string): Record<string, unknown> {
-  const base = { model, messages, max_tokens: 64 }
-  switch (provider) {
-    case 'anthropic':
-    case 'openai':
-    case 'xai':
-    case 'groq': return base
-    case 'gemini': return { contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) }
-    default: return base
-  }
-}
 
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -64,7 +54,7 @@ export function useChat() {
 
         const url = getProviderUrl(provider, model, apiKey)
         const headers = { ...getAuthHeader(provider, apiKey), 'Content-Type': 'application/json' }
-        const body = getProviderBody(provider, allMessages, model)
+        const body = tutorRequestBody(provider, allMessages, model)
 
         const res = await fetch(url, {
           method: 'POST',
@@ -77,21 +67,8 @@ export function useChat() {
           throw new Error(`API error: ${res.status}`)
         }
 
-        const data = await res.json() as Record<string, unknown>
-        let text = ''
-
-        if (provider === 'gemini') {
-          const candidates = data.candidates as unknown[] | undefined
-          const firstCandidate = candidates?.[0] as Record<string, unknown> | undefined
-          const candidateContent = firstCandidate?.content as Record<string, unknown> | undefined
-          const parts = candidateContent?.parts as unknown[] | undefined
-          text = parts?.[0] as string ?? ''
-        } else {
-          const choices = data.choices as unknown[] | undefined
-          const firstChoice = choices?.[0] as Record<string, unknown> | undefined
-          const message = firstChoice?.message as Record<string, unknown> | undefined
-          text = message?.content as string ?? ''
-        }
+        const text = tutorResponseText(provider, await res.json())
+        if (!text.trim()) throw new Error('The model returned no reply. Try again or choose another model in Settings.')
 
         const assistantMsg: ChatMessage = { role: 'assistant', content: text, timestamp: Date.now() }
         setMessages((prev) => [...prev, assistantMsg])
