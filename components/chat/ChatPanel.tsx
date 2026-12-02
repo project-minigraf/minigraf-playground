@@ -1,10 +1,10 @@
 'use client'
-import { DOCS_INSTRUCTIONS, lookupTutorDocs, questionWithDocs } from '@/lib/tutor-docs'
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { Trash2, Copy, Check, Play } from 'lucide-react'
+import { DOCS_INSTRUCTIONS, lookupTutorDocs, questionWithDocs } from '@/lib/tutor-docs'
 
 function CodeBlock({ language, children, onRun }: { language: string; children: React.ReactNode; onRun?: (code: string) => void }) {
   const [copied, setCopied] = useState(false)
