@@ -174,7 +174,7 @@ export function AppShell() {
     }
   }, [activeLessonId, lessonReady, lessonRunner.completedSteps]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleResult = useCallback(async (result: QueryResult, queryCode?: string) => {
+  const handleResult = useCallback(async (result: QueryResult, queryCode?: string, fromEditor = true) => {
     if (scopeRef.current !== queryScope) return
     const attempt = ++attemptRef.current
     setQueryResult(result)
@@ -187,18 +187,10 @@ export function AppShell() {
     let accepted: boolean | undefined
     if (mode === 'lessons' && lessonReady && activeLessonId && step) {
       accepted = await lessonRunner.submitResult(result, () => {
-        if (!step.expectedResult) {
-          setPendingOpenStepContext({
-            lessonId: activeLessonId,
-            stepId: step.id,
-            instruction: step.instruction,
-            code: queryCode ?? editorValue,
-          })
-        }
         if (lessonRunner.completedSteps.length + 1 === lessonRunner.totalSteps) {
           trackEvent('lesson_completed')
         }
-      })
+      }, fromEditor ? queryCode ?? editorValue : undefined)
     }
 
     if (scopeRef.current !== queryScope || attemptRef.current !== attempt) return
@@ -217,9 +209,10 @@ export function AppShell() {
     }
   }, [lastQuery, mode, activeLessonId, lessonReady, lessonRunner, editorValue, queryScope])
 
-  const handleError = useCallback((error: string, queryCode?: string) => {
+  const handleError = useCallback((error: string, queryCode?: string, fromEditor = true) => {
     if (scopeRef.current !== queryScope) return
     attemptRef.current++
+    if (fromEditor && mode === 'lessons') lessonRunner.clearOpenAttempt()
     const nextQuery = queryCode ?? lastQuery
     if (queryCode) setLastQuery(queryCode)
     setQueryError(error)
@@ -237,16 +230,35 @@ export function AppShell() {
         })),
       })
     }
-  }, [lastQuery, mode, lessonRunner.currentStep, queryScope])
+  }, [lastQuery, mode, lessonRunner, queryScope])
 
   const handleRunQueryFromChat = useCallback((code: string) => {
     if (status !== 'ready') return
     setLastQuery(code)
-    query(code).then((result) => handleResult(result, code)).catch((error: unknown) => {
+    query(code).then((result) => handleResult(result, code, false)).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error)
-      handleError(message, code)
+      handleError(message, code, false)
     })
   }, [status, query, handleResult, handleError])
+
+  const openStep = mode === 'lessons' && lessonReady && lessonRunner.currentStep &&
+    !lessonRunner.currentStep.expectedResult ? lessonRunner.currentStep : null
+  const canConfirmOpenStep = !!openStep && lessonRunner.openAttempt?.code === editorValue
+
+  const handleConfirmOpenStep = async () => {
+    if (!openStep || !activeLessonId || !canConfirmOpenStep) return
+    await lessonRunner.confirmOpenStep(editorValue, (code) => {
+      setPendingOpenStepContext({
+        lessonId: activeLessonId,
+        stepId: openStep.id,
+        instruction: openStep.instruction,
+        code,
+      })
+      if (lessonRunner.completedSteps.length + 1 === lessonRunner.totalSteps) {
+        trackEvent('lesson_completed')
+      }
+    })
+  }
 
   return (
     <div className="h-screen flex flex-col bg-white dark:bg-gray-900">
@@ -325,6 +337,15 @@ export function AppShell() {
               }
             />
           </div>
+          {openStep && (
+            <div className="border-t border-gray-800 px-3 py-2 text-xs text-gray-400">
+              <p>This exercise is open-ended. Run an edited query, check your work, then mark the step complete.</p>
+              <button type="button" disabled={!canConfirmOpenStep} onClick={handleConfirmOpenStep}
+                className="mt-2 rounded bg-blue-700 px-3 py-1 text-white disabled:opacity-50">
+                Mark step complete
+              </button>
+            </div>
+          )}
           {/* Results — hidden on mobile editor tab; full height on mobile results tab */}
           <div className={`${mobileTab === 'editor' ? 'hidden md:block' : 'block'} ${mobileTab === 'results' ? 'flex-1 md:flex-none' : ''} md:h-1/2 border-t border-gray-200 dark:border-gray-800 overflow-hidden`}>
             <ResultsPanel result={queryResult} error={queryError} query={lastQuery} />

@@ -4,29 +4,17 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { initSync, BrowserDb } from '@minigraf/browser'
-import { splitForms } from '@/lib/minigraf-execution'
+import { hasEditedLessonProgram, normalizeExecutionResults, splitForms } from '@/lib/minigraf-execution'
 import { TUTORIALS } from '@/lib/lessons'
 
 // Init WASM once for the whole suite
 const wasmPath = path.resolve('node_modules/@minigraf/browser/minigraf_wasm_bg.wasm')
 initSync({ module: readFileSync(wasmPath) })
 
-// Helper: strip single-line Datalog comments (`;` to end of line)
-// so that parentheses inside comments are not parsed as forms.
-function stripComments(src: string): string {
-  return src
-    .split('\n')
-    .map(line => {
-      const idx = line.indexOf(';')
-      return idx === -1 ? line : line.slice(0, idx)
-    })
-    .join('\n')
-}
-
 // Helper: run a step's starterCode in a fresh in-memory db, return last query result
 async function runStep(starterCode: string) {
   const db = BrowserDb.openInMemory()
-  const forms = splitForms(stripComments(starterCode))
+  const forms = splitForms(starterCode)
   let lastQueryResult: { columns: string[]; rows: string[][] } | null = null
   for (const form of forms) {
     const raw = await db.execute(form)
@@ -77,3 +65,32 @@ for (const tutorial of TUTORIALS) {
     }
   })
 }
+
+
+describe('Open-ended starters', () => {
+  function findStep(stepId: string) {
+    return TUTORIALS.flatMap(t => t.lessons).flatMap(l => l.steps).find(s => s.id === stepId)!
+  }
+
+  async function runProgram(code: string) {
+    const db = BrowserDb.openInMemory()
+    const results = []
+    for (const form of splitForms(code)) results.push(await db.execute(form))
+    return normalizeExecutionResults(results, 0)
+  }
+
+  it('does not treat the supplied movie example as learner work', async () => {
+    const { starterCode } = findStep('l1-s4')
+    expect((await runProgram(starterCode)).kind).toBe('query')
+    expect(hasEditedLessonProgram(starterCode, starterCode)).toBe(false)
+  })
+
+  it('does not execute the commented Org Chart example but accepts its runnable version', async () => {
+    const { starterCode } = findStep('o3-s4')
+    expect((await runProgram(starterCode)).kind).not.toBe('query')
+    const edited = starterCode.replace(/(^; )(\(query[\s\S]*)/m,
+      (_match, _prefix, query: string) => query.replace(/^; /gm, ''))
+    expect(hasEditedLessonProgram(edited, starterCode)).toBe(true)
+    expect((await runProgram(edited)).kind).toBe('query')
+  })
+})

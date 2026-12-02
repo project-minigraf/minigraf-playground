@@ -14,6 +14,9 @@ let mockLessonRunner: {
   totalSteps: number
   isComplete: boolean
   submitResult: jest.Mock
+  openAttempt?: { code: string; stepId: string }
+  confirmOpenStep: jest.Mock
+  clearOpenAttempt: jest.Mock
 } = {
   lesson: { id: 'lesson-1', title: 'Lesson 1', description: '', steps: [{ id: 'step-1' }, { id: 'step-2' }] },
   currentStep: { id: 'step-1', instruction: 'Step 1', starterCode: '(query [:find ?x :where [:alice :friend ?x]])', hints: [], successMessage: 'ok' },
@@ -23,18 +26,25 @@ let mockLessonRunner: {
   totalSteps: 2,
   isComplete: false,
   submitResult: jest.fn(),
+  confirmOpenStep: jest.fn(),
+  clearOpenAttempt: jest.fn(),
 }
+
+const editedCode = '(query [:find ?x :where [?e :title ?x]])'
 
 jest.mock('next/dynamic', () => () => function MockQueryEditor({
   onResult,
+  onChange,
 }: {
+  onChange?: (value: string) => void
   onResult?: (result: { columns: string[]; rows: string[][]; executionTimeMs: number }, code?: string) => void
 }) {
   return (
     <div>
+      <button data-testid="edit-query" onClick={() => onChange?.(editedCode)}>Edit</button>
       <button
         data-testid="run-query"
-        onClick={() => onResult?.({ columns: [], rows: [], executionTimeMs: 1 }, '(transact [[:a :b :c]])')}
+        onClick={() => onResult?.({ columns: [], rows: [], executionTimeMs: 1 }, editedCode)}
       >
         Run
       </button>
@@ -118,6 +128,8 @@ describe('AppShell lesson intro trigger', () => {
       totalSteps: 2,
       isComplete: false,
       submitResult: jest.fn(),
+      confirmOpenStep: jest.fn(),
+      clearOpenAttempt: jest.fn(),
     }
   })
 
@@ -180,7 +192,7 @@ describe('AppShell lesson intro trigger', () => {
     expect(props.totalSteps).toBe(2)
   })
 
-  it('passes completedOpenStep into introContext when an open-ended step completes', async () => {
+  it('only supplies open-ended completion context after the learner confirms', async () => {
     mockLessonRunner = {
       ...mockLessonRunner,
       lesson: { ...mockLessonRunner.lesson, steps: [{ id: 'step-open' }, { id: 'step-2' }] },
@@ -192,8 +204,12 @@ describe('AppShell lesson intro trigger', () => {
         successMessage: 'Great!',
         // no expectedResult → open-ended
       },
-      submitResult: jest.fn(async (_result, onAccepted?: () => void) => {
-        onAccepted?.()
+      submitResult: jest.fn(async () => {
+        mockLessonRunner = { ...mockLessonRunner, openAttempt: { code: editedCode, stepId: 'step-open' } }
+        return false
+      }),
+      confirmOpenStep: jest.fn(async (code: string, onAccepted?: (value: string) => void) => {
+        onAccepted?.(code)
         mockLessonRunner = {
           ...mockLessonRunner,
           completedSteps: ['step-open'],
@@ -203,15 +219,24 @@ describe('AppShell lesson intro trigger', () => {
       }),
     }
 
-    const { getByTestId } = render(<AppShell />)
+    const { getByTestId, getByRole } = render(<AppShell />)
     await waitFor(() => {
       const props = chatPanelSpy.mock.calls.at(-1)?.[0] as { chatKey: string }
       expect(props?.chatKey).toBe('lesson-1')
     })
 
+    const button = getByRole('button', { name: 'Mark step complete' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
     await act(async () => {
+      fireEvent.click(getByTestId('edit-query'))
       fireEvent.click(getByTestId('run-query'))
     })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    expect(mockLessonRunner.confirmOpenStep).not.toHaveBeenCalled()
+    expect((chatPanelSpy.mock.calls.at(-1)?.[0] as {
+      introContext?: { completedOpenStep?: unknown }
+    }).introContext?.completedOpenStep).toBeUndefined()
+    await act(async () => { fireEvent.click(button) })
 
     await waitFor(() => {
       const latestProps = chatPanelSpy.mock.calls.at(-1)?.[0] as {
@@ -219,7 +244,7 @@ describe('AppShell lesson intro trigger', () => {
       }
       expect(latestProps.introContext?.completedOpenStep).toMatchObject({
         instruction: 'Model your own dataset.',
-        code: '(transact [[:a :b :c]])',
+        code: editedCode,
       })
     })
   })

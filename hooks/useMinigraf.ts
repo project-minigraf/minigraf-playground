@@ -67,8 +67,7 @@ export function useMinigraf(tutorialId: string) {
     if (!current?.instance) throw new Error('Minigraf not ready')
     const inst = current.instance as { execute: (q: string) => Promise<string> }
     const forms = splitForms(datalog)
-    const trimmed = datalog.trim()
-    if (!trimmed) {
+    if (forms.length === 0) {
       throw new Error('No statements to execute')
     }
 
@@ -77,10 +76,6 @@ export function useMinigraf(tutorialId: string) {
 
     for (const form of forms) {
       rawResults.push(await inst.execute(form))
-    }
-
-    if (forms.length === 0 && trimmed.length > 0) {
-      throw new Error('Syntax error: unmatched parentheses or incomplete expression')
     }
 
     return normalizeExecutionResults(

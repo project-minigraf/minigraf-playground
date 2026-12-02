@@ -30,7 +30,7 @@ jest.mock('@/lib/lessons', () => ({
             {
               id: 'step-2',
               instruction: 'Step 2',
-              starterCode: '',
+              starterCode: '(query [:find ?x :where [?e :name ?x]])',
               hints: [],
               successMessage: 'Done!',
             },
@@ -162,30 +162,42 @@ describe('useLesson', () => {
     expect(result.current.currentStep?.id).toBe('step-2')
   })
 
-  it('marks an open-ended step complete and advances past the lesson', async () => {
+  it('requires an edited successful editor query and explicit confirmation for an open-ended step', async () => {
     const { result } = renderHook(() => useLesson('test-lesson'))
     await waitFor(() => expect(result.current.lesson).not.toBeNull())
+    await act(async () => {
+      await result.current.submitResult({ columns: ['?x'], rows: [['bob']], executionTimeMs: 1 })
+    })
+    expect(result.current.currentStep?.id).toBe('step-2')
+
+    const example = result.current.starterCode
+    const edited = '(query [:find ?x :where [?e :title ?x]])'
+    const output = { kind: 'query' as const, columns: ['?x'], rows: [], executionTimeMs: 1 }
+    const onAccepted = jest.fn()
+    jest.mocked(setLessonProgress).mockClear()
+    await act(async () => {
+      expect(await result.current.submitResult(output, undefined, example)).toBe(false)
+      expect(await result.current.submitResult(output, undefined, '; a new comment\n' + example)).toBe(false)
+      expect(await result.current.confirmOpenStep(example, onAccepted)).toBe(false)
+      expect(await result.current.submitResult(output)).toBe(false) // tutor-triggered run
+      expect(await result.current.confirmOpenStep(edited, onAccepted)).toBe(false)
+    })
+    expect(result.current.openAttempt).toBeUndefined()
+    expect(setLessonProgress).not.toHaveBeenCalled()
 
     await act(async () => {
-      await result.current.submitResult({
-        columns: ['?x'],
-        rows: [['bob']],
-        executionTimeMs: 1,
-      })
+      expect(await result.current.submitResult(output, undefined, edited)).toBe(false)
     })
-    await waitFor(() => expect(result.current.currentStep?.id).toBe('step-2'))
-
-    let passed: boolean | undefined
+    expect(result.current.completedSteps).toEqual(['step-1'])
+    expect(result.current.openAttempt).toEqual({ stepId: 'step-2', code: edited })
     await act(async () => {
-      passed = await result.current.submitResult({
-        columns: ['?any'],
-        rows: [['value']],
-        executionTimeMs: 1,
-      })
+      expect(await result.current.confirmOpenStep(edited + ' ', onAccepted)).toBe(false)
+      expect(await result.current.confirmOpenStep(edited, onAccepted)).toBe(true)
     })
-
-    expect(passed).toBe(true)
-    await waitFor(() => expect(result.current.completedSteps).toContain('step-2'))
+    expect(onAccepted).toHaveBeenCalledTimes(1)
+    expect(onAccepted).toHaveBeenCalledWith(edited)
+    expect(setLessonProgress).toHaveBeenCalledWith('test-lesson', ['step-1', 'step-2'])
+    expect(result.current.isComplete).toBe(true)
     expect(result.current.currentStep).toBeNull()
   })
 })

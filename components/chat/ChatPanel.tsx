@@ -94,9 +94,9 @@ function buildIntroPrompt(
   if (introContext?.completedOpenStep) {
     const { instruction, code } = introContext.completedOpenStep
     if (introContext.currentStep) {
-      return `The user just finished the open-ended step below and ran this code. In 1-2 sentences, briefly acknowledge what they built. Then in 1-2 sentences, introduce the next step. Do not re-introduce yourself or greet them again.\n\nCompleted step: ${instruction}\n\nTheir code:\n\`\`\`datalog\n${code}\n\`\`\`\n\nNext task: ${introContext.currentStep}`
+      return `The learner ran a query and marked this open-ended step complete. The app did not grade the exercise. In 1-2 sentences, give brief feedback based on the code; do not claim the answer was verified. Then briefly introduce the next step. Do not re-introduce yourself or greet them again.\n\nCompleted step: ${instruction}\n\nTheir code:\n\`\`\`datalog\n${code}\n\`\`\`\n\nNext task: ${introContext.currentStep}`
     }
-    return `The user just finished the final open-ended step below and ran this code. In 2-3 sentences, acknowledge what they built and congratulate them on completing the lesson. Do not re-introduce yourself.\n\nCompleted step: ${instruction}\n\nTheir code:\n\`\`\`datalog\n${code}\n\`\`\``
+    return `The learner ran a query and marked this final open-ended step complete. The app did not grade the exercise. In 2-3 sentences, give brief feedback based on the code and acknowledge the recorded lesson completion without claiming the answer was verified. Do not re-introduce yourself.\n\nCompleted step: ${instruction}\n\nTheir code:\n\`\`\`datalog\n${code}\n\`\`\``
   }
   if (introContext?.lessonComplete) {
     return `The application reports that all steps in "${introContext.lessonTitle}" are complete. Acknowledge completion briefly and offer a recap or further practice. Do not restart the lesson or suggest any remaining required step.`
