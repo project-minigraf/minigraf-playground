@@ -118,8 +118,10 @@ export function SettingsDrawer({ onClose }: SettingsDrawerProps) {
 
       <div className="mb-4 p-3 bg-blue-900/30 border border-blue-800 rounded text-blue-200 text-sm">
         {provider === 'anthropic'
-          ? 'Your API key is stored only in this browser. Because Anthropic\'s API does not support direct browser access, it is relayed through our server to reach Anthropic. It is never logged or stored server-side.'
-          : `Your API key is stored only in this browser and sent directly to ${PROVIDERS.find(p => p.id === provider)?.name} to authenticate your requests. It never touches Minigraf's servers.`
+          ? 'The Playground saves your Anthropic key in this browser and sends it through the Playground server to Anthropic for tutor requests and connection tests.'
+          : provider === 'groq'
+            ? 'The free Groq option does not need a personal key. If you save one, tutor requests currently send it to the Playground server.'
+            : `The Playground saves your key in this browser. Requests that use it go directly to ${PROVIDERS.find(p => p.id === provider)?.name}.`
         }
       </div>
 
