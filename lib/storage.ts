@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb'
+import { tutorModel } from './tutor-models'
 import type { Provider, SessionPrefs, ChatMessage } from './types'
 
 const DB_NAME = 'minigraf-playground'
@@ -9,7 +10,7 @@ async function getDB(): Promise<IDBPDatabase> {
     upgrade(db) {
       db.createObjectStore('graph_state')
       db.createObjectStore('session_prefs')
-      // API keys stored locally only — never sent to app servers
+      // API keys are stored in this browser.
       db.createObjectStore('api_keys')
       db.createObjectStore('lesson_progress')
       db.createObjectStore('chat_history')
@@ -33,21 +34,20 @@ export async function setGraphState(content: string): Promise<void> {
   await db.put('graph_state', content, 'current')
 }
 
-// Models the provider no longer serves, mapped to their replacement
-const RETIRED_MODELS: Record<string, string> = {
-  'llama-3.3-70b-versatile': 'qwen/qwen3.6-27b',
-}
-
 export async function getSessionPrefs(): Promise<SessionPrefs | null> {
   const db = await safeGetDB()
   if (!db) return null
-  const prefs: SessionPrefs | undefined = await db.get('session_prefs', 'prefs')
-  if (!prefs) return null
-  const replacement = RETIRED_MODELS[prefs.model]
-  if (!replacement) return prefs
-  const migrated = { ...prefs, model: replacement }
-  await db.put('session_prefs', migrated, 'prefs')
-  return migrated
+  const tx = db.transaction('session_prefs', 'readwrite')
+  const prefs: SessionPrefs | undefined = await tx.store.get('prefs')
+  if (!prefs) {
+    await tx.done
+    return null
+  }
+  const model = tutorModel(prefs.provider, prefs.model)
+  const current = model === prefs.model ? prefs : { ...prefs, model }
+  if (current !== prefs) await tx.store.put(current, 'prefs')
+  await tx.done
+  return current
 }
 export async function setSessionPrefs(prefs: SessionPrefs): Promise<void> {
   const db = await safeGetDB()

@@ -1,4 +1,5 @@
 'use client'
+import { FREE_TUTOR_MODEL } from '@/lib/tutor-models'
 import { useState, useEffect, useCallback } from 'react'
 import { TUTORIALS } from '@/lib/lessons'
 import { getLessonProgress, getSessionPrefs, setSessionPrefs } from '@/lib/storage'
@@ -51,7 +52,7 @@ export function useTutorial(initialTutorialId: string | null) {
     const prefs = await getSessionPrefs()
     await setSessionPrefs({
       provider: prefs?.provider ?? 'groq',
-      model: prefs?.model ?? 'qwen/qwen3.6-27b',
+      model: prefs?.model ?? FREE_TUTOR_MODEL,
       mode: 'lessons',
       ...(prefs?.activeLessonId ? { activeLessonId: prefs.activeLessonId } : {}),
       activeTutorialId: tutorialId,
