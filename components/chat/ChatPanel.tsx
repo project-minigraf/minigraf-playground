@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { Trash2, Copy, Check, Play } from 'lucide-react'
+import { DOCS_INSTRUCTIONS, lookupTutorDocs, questionWithDocs } from '@/lib/tutor-docs'
 
 function CodeBlock({ language, children, onRun }: { language: string; children: React.ReactNode; onRun?: (code: string) => void }) {
   const [copied, setCopied] = useState(false)
@@ -184,11 +185,27 @@ export function ChatPanel({
 
   type LLMMessage = { role: 'user' | 'assistant' | 'system'; content: string }
 
-  const callLLM = useCallback(async (allMessages: LLMMessage[]) => {
+  const callLLM = useCallback(async (allMessages: LLMMessage[], question?: string) => {
     setLoading(true)
-    abortRef.current = new AbortController()
+    const controller = new AbortController()
+    abortRef.current = controller
 
     try {
+      if (question) {
+        const version = process.env.NEXT_PUBLIC_MINIGRAF_DOCS_VERSION ?? ''
+        const sources = await lookupTutorDocs(question, version, controller.signal)
+        if (controller.signal.aborted) return
+        if (sources.length) {
+          const at = allMessages.findIndex(message => message.role !== 'system')
+          const offset = at === -1 ? allMessages.length : at
+          allMessages = [
+            ...allMessages.slice(0, offset),
+            { role: 'system', content: DOCS_INSTRUCTIONS },
+            ...allMessages.slice(offset, -1),
+            { role: 'user', content: questionWithDocs(allMessages[allMessages.length - 1].content, sources, version) },
+          ]
+        }
+      }
       const userKey = await getApiKey(provider as Provider)
 
       // Can't call Anthropic directly from browser - need proxy
@@ -210,7 +227,7 @@ export function ChatPanel({
           method: 'POST',
           headers,
           body: JSON.stringify(body),
-          signal: abortRef.current.signal,
+          signal: controller.signal,
         })
 
         if (!res.ok) {
@@ -232,7 +249,7 @@ export function ChatPanel({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(proxyBody),
-          signal: abortRef.current.signal,
+          signal: controller.signal,
         })
 
         if (res.status === 429) {
@@ -372,7 +389,7 @@ export function ChatPanel({
 
     allMessages.push({ role: 'user', content: userInput })
 
-    await callLLM(allMessages)
+    await callLLM(allMessages, rawInput)
   }
 
   const handleClear = async () => {

@@ -40,3 +40,13 @@ and [Groq](https://console.groq.com/docs/models).
 ## Privacy
 
 The Playground saves your graph, tutor history, and API keys in your browser's IndexedDB. Tutor requests can include earlier messages, queries, and lesson context. Requests that use an OpenAI, Google, or xAI key go directly to that provider. Requests to Anthropic go through the Playground server with your Anthropic key. The free Groq option also uses the Playground server but does not need a personal key. If you save a Groq key, the tutor currently sends it to the Playground server in a request header. See the [Terms](https://minigraf-playground.vercel.app/terms) for details.
+
+## Live tutor documentation
+
+When a question matches a documentation topic, the tutor can consult the live
+[MiniGraf docs site](https://project-minigraf.github.io/minigraf-docs/) for the
+version used by this Playground. It looks up matching pages in the browser and
+includes short excerpts and links in the request to your selected tutor
+provider. The docs site receives requests for public pages, not your question,
+query data, or API key. If the site is unavailable or there is no match, the
+tutor answers without those excerpts.
