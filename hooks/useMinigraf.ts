@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { QueryResult } from '@/lib/types'
 import { loadMinigraf } from '@/lib/wasm-loader'
 import { normalizeExecutionResults, splitForms } from '@/lib/minigraf-execution'
@@ -44,29 +44,30 @@ function getOrCreateInstance(tutorialId: string): Promise<unknown> {
 }
 
 export function useMinigraf(tutorialId: string) {
-  const [status, setStatus] = useState<Status>('loading')
-  const [error, setError] = useState<string | null>(null)
-  const instanceRef = useRef<unknown>(null)
+  const visit = useMemo(() => ({ tutorialId }), [tutorialId])
+  const [loaded, setLoaded] = useState<{ visit: typeof visit; instance?: unknown; error?: string } | null>(null)
 
   useEffect(() => {
-    setStatus('loading')
+    let cancelled = false
     getOrCreateInstance(tutorialId)
-      .then((inst) => {
-        instanceRef.current = inst
-        setStatus('ready')
+      .then((instance) => {
+        if (!cancelled) setLoaded({ visit, instance })
       })
       .catch((err) => {
-        setError(String(err))
-        setStatus('error')
+        if (!cancelled) setLoaded({ visit, error: String(err) })
       })
-  }, [tutorialId])
+    return () => { cancelled = true }
+  }, [tutorialId, visit])
+
+  const current = loaded?.visit === visit ? loaded : null
+  const status: Status = !current ? 'loading' : current.error ? 'error' : 'ready'
+  const error = current?.error ?? null
 
   async function query(datalog: string): Promise<QueryResult> {
-    if (!instanceRef.current) throw new Error('Minigraf not ready')
-    const inst = instanceRef.current as { execute: (q: string) => Promise<string> }
+    if (!current?.instance) throw new Error('Minigraf not ready')
+    const inst = current.instance as { execute: (q: string) => Promise<string> }
     const forms = splitForms(datalog)
-    const trimmed = datalog.trim()
-    if (!trimmed) {
+    if (forms.length === 0) {
       throw new Error('No statements to execute')
     }
 
@@ -75,10 +76,6 @@ export function useMinigraf(tutorialId: string) {
 
     for (const form of forms) {
       rawResults.push(await inst.execute(form))
-    }
-
-    if (forms.length === 0 && trimmed.length > 0) {
-      throw new Error('Syntax error: unmatched parentheses or incomplete expression')
     }
 
     return normalizeExecutionResults(

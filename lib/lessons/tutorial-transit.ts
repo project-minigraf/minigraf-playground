@@ -373,7 +373,7 @@ Running only rules produces no result rows — rules register derived predicates
        [?s1 :stop/line ?line] [?s1 :stop/station ?a] [?s1 :stop/order ?o1]
        [?s2 :stop/line ?line] [?s2 :stop/station ?b] [?s2 :stop/order ?o2]
        [(> ?o1 ?o2)]])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'rule', columns: [], rows: [] },
       hints: [
         'Two rules with the same head act as a union: `same-line` holds if either rule body is satisfied. Together `[(< ?o1 ?o2)]` and `[(> ?o1 ?o2)]` cover all distinct station pairs on a shared line.',
         'Rules alone return no rows — they register predicates for use in `(query ...)` calls. Add a query in the next step to see results.',

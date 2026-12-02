@@ -361,7 +361,7 @@ Running only rules produces no result rows — rules register derived predicates
 
 (rule [(reports-to ?emp ?mgr) [?emp :employee/manager ?mgr]])
 (rule [(reports-to ?emp ?mgr) [?emp :employee/manager ?mid] (reports-to ?mid ?mgr)])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'rule', columns: [], rows: [] },
       hints: [
         'The base case anchors the recursion: a direct `:employee/manager` fact is the simplest form of reports-to.',
         'Running rules alone returns no rows — the rules define derived predicates. Add a `(query ...)` in the next step to see results.',

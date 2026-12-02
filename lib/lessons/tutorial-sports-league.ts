@@ -407,7 +407,7 @@ Running only rules produces no result rows — rules register derived predicates
       starterCode: `${SETUP}
 
 (rule [(transfer-link ?from ?to) [?p :player/prev-club ?from] [?p :player/club ?to]])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'rule', columns: [], rows: [] },
       hints: [
         'The rule head `(transfer-link ?from ?to)` names the derived predicate. The body `[?p :player/prev-club ?from] [?p :player/club ?to]` specifies what must hold for it to fire.',
         'Rules alone return no rows — they register predicates for use in `(query ...)` calls. Add a query in the next step to see results.',

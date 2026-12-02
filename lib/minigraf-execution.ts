@@ -12,23 +12,61 @@ type RawExecutionResult = {
 export function splitForms(src: string): string[] {
   const forms: string[] = []
   let depth = 0
-  let start = -1
+  let form = ''
+  let quoted = false
+  let escaped = false
+  let comment = false
 
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i]
+  for (const ch of src) {
+    if (comment) {
+      if (ch !== '\n' && ch !== '\r') continue
+      comment = false
+    }
+    if (quoted) {
+      form += ch
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === '"') quoted = false
+      continue
+    }
+    if (ch === ';') {
+      comment = true
+      continue
+    }
     if (ch === '(') {
-      if (depth === 0) start = i
       depth++
+    } else if (depth === 0) {
+      if (/\s/.test(ch)) continue
+      throw new Error('Syntax error: expected a parenthesized command')
     } else if (ch === ')') {
       depth--
-      if (depth === 0 && start !== -1) {
-        forms.push(src.slice(start, i + 1))
-        start = -1
-      }
+    } else if (ch === '"') {
+      quoted = true
+    }
+
+    form += ch
+    if (depth === 0) {
+      forms.push(form)
+      form = ''
     }
   }
 
+  if (depth !== 0 || quoted) {
+    throw new Error('Syntax error: unmatched parentheses or incomplete expression')
+  }
   return forms
+}
+
+export function hasEditedLessonProgram(code: string, starterCode: string): boolean {
+  // Ignore comments and whitespace but preserve strings and token boundaries.
+  const tokens = (input: string) => splitForms(input).join(' ')
+    .match(/"(?:\\.|[^"\\])*"|[()[\]{}]|[^\s()[\]{}"]+/g) ?? []
+  try {
+    const edited = tokens(code)
+    return edited.length > 0 && JSON.stringify(edited) !== JSON.stringify(tokens(starterCode))
+  } catch {
+    return false
+  }
 }
 
 function parseRawExecutionResult(raw: string): RawExecutionResult {
@@ -85,6 +123,7 @@ export function normalizeExecutionResults(rawResults: string[], executionTimeMs:
   if (sawMutation) {
     return {
       kind: 'mutation',
+      ...(sawRule && { registeredRule: true as const }),
       columns: [],
       rows: [],
       executionTimeMs,
