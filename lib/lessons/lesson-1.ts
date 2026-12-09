@@ -1,5 +1,9 @@
 import type { Lesson } from '@/lib/types'
 
+const friendshipTransaction = `(transact [[:alice :friend :bob]
+           [:alice :friend :carol]
+           [:bob :friend :dave]])`
+
 export const lesson1: Lesson = {
   id: 'lesson-1',
   title: 'Basic facts and queries',
@@ -8,9 +12,7 @@ export const lesson1: Lesson = {
     {
       id: 'l1-s1',
       instruction: `## Step 1: Assert some facts\n\nMinigraf stores facts as triples: \`[entity attribute value]\`.\n\nRun this transaction to add a few friendship edges to the graph.`,
-      starterCode: `(transact [[:alice :friend :bob]])
-(transact [[:alice :friend :carol]
-           [:bob :friend :dave]])`,
+      starterCode: friendshipTransaction,
       expectedResult: { kind: 'mutation', columns: [], rows: [] },
       hints: [
         'Hit the ▶ Run button to execute the transaction.',
@@ -21,9 +23,7 @@ export const lesson1: Lesson = {
     {
       id: 'l1-s2',
       instruction: `## Step 2: Query a specific fact\n\nNow look up Alice's friendship edge and restrict the result to Bob.`,
-      starterCode: `(transact [[:alice :friend :bob]])
-(transact [[:alice :friend :carol]
-           [:bob :friend :dave]])
+      starterCode: `${friendshipTransaction}
 
 (query [:find ?friend
         :where [:alice :friend ?friend]
@@ -38,9 +38,7 @@ export const lesson1: Lesson = {
     {
       id: 'l1-s3',
       instruction: `## Step 3: Query with a variable\n\nVariables start with \`?\`. Use one to find all of Alice's friends.`,
-      starterCode: `(transact [[:alice :friend :bob]])
-(transact [[:alice :friend :carol]
-           [:bob :friend :dave]])
+      starterCode: `${friendshipTransaction}
 
 (query [:find ?who
         :where [:alice :friend ?who]])`,
