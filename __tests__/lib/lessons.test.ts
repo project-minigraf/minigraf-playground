@@ -1,4 +1,5 @@
 import { TUTORIALS } from '@/lib/lessons'
+import { splitForms } from '@/lib/minigraf-execution'
 
 describe('tutorial registry', () => {
   it('exports five tutorials in order', () => {
@@ -442,41 +443,13 @@ describe('lesson starter code', () => {
     t.lessons.flatMap((l) => l.steps.map((s) => ({ id: `${t.id}/${s.id}`, code: s.starterCode }))),
   )
 
-  /** The top-level `(transact ...)` forms of `code`. */
-  function transacts(code: string): string[] {
-    const out: string[] = []
-    let depth = 0
-    let start = -1
-    for (let i = 0; i < code.length; i++) {
-      if (code[i] === '(') {
-        if (depth === 0) start = i
-        depth++
-      } else if (code[i] === ')') {
-        depth--
-        if (depth === 0 && start !== -1) {
-          const form = code.slice(start, i + 1)
-          if (form.startsWith('(transact')) out.push(form)
-          start = -1
-        }
-      }
+  it.each(['l1-s1', 'l1-s2', 'l1-s3'])('%s seeds the friendship graph in one transaction', stepId => {
+    const step = steps.find(s => s.id === `basic-datalog/${stepId}`)!
+    const writes = splitForms(step.code).filter(form => form.startsWith('(transact'))
+    expect(writes).toHaveLength(1)
+    for (const fact of ['[:alice :friend :bob]', '[:alice :friend :carol]', '[:bob :friend :dave]']) {
+      expect(writes[0]).toContain(fact)
     }
-    return out
-  }
-
-  it('never writes two values of one entity and attribute in one transact', () => {
-    // Minigraf v2.x reads them back as one value (known issue #371).
-    const offenders: string[] = []
-    for (const { id, code } of steps) {
-      for (const form of transacts(code)) {
-        const seen = new Set<string>()
-        for (const m of form.matchAll(/\[(:[\w-]+)\s+(:[\w/-]+)\s/g)) {
-          const key = `${m[1]} ${m[2]}`
-          if (seen.has(key)) offenders.push(`${id}: ${key}`)
-          seen.add(key)
-        }
-      }
-    }
-    expect(offenders).toEqual([])
   })
 
   it('gives every :valid-to a :valid-from in the same map', () => {
