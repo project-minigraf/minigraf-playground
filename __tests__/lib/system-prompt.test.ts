@@ -30,4 +30,11 @@ describe('buildSystemPrompt', () => {
     const p = buildSystemPrompt({ lesson: null })
     expect(p).toContain('INT-026')
   })
+  it.each(['PRS-081', 'PRS-087', 'QRY-010', 'QRY-011', 'QRY-007'])(
+    'documents the v3 diagnostic %s',
+    code => {
+      const prompt = buildSystemPrompt({ lessonStepGoal: null, progress: [] })
+      expect(prompt).toContain(code)
+    }
+  )
 })

@@ -43,6 +43,12 @@ describe('normalizeExecutionResults', () => {
 
 
 describe('splitForms', () => {
+  it('ignores delimiters in lesson comments and quoted values when splitting commands', () => {
+    const write = '(transact [[:p :label "left(;"] ; ignored )\n [:p :score 2]])'
+    const read = '(query [:find ?v :where [:p :label ?v]])'
+    expect(splitForms(`; listings (per-seller pricing)\n${write}\n${read}`)).toEqual([write.replace('; ignored )', ''), read])
+  })
+
   it('never executes a commented example and keeps comments out of engine input', () => {
     expect(splitForms('; (query [:find ?x\n; :where [?e :name ?x]])\n'))
       .toEqual([])

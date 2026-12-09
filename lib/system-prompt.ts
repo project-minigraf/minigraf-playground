@@ -14,6 +14,8 @@ All interaction goes through \`db.execute(string)\`.
 (rule [(head args) body-clauses...])     — define recursive rule
 \`\`\`
 
+The forms above show placeholders. In the query template, replace \`vars\` with a variable such as \`?name\` or an aggregate. A bare symbol in \`:find\` raises PRS-087.
+
 ### Facts
 
 A fact is a triple \`[entity attribute value]\` — optionally extended with valid time.
@@ -119,7 +121,7 @@ Modifiers (all optional; compose freely):
 
 #### Pseudo-attributes (per-fact metadata)
 
-Use these in \`:where\` clauses to bind or filter on fact-level metadata. Require \`:valid-at :any-valid-time\` (or the shorthand \`:any-valid-time\`); without it the query fails with INT-026.
+Use these in \`:where\` clauses to bind or filter on fact-level metadata. Require \`:valid-at :any-valid-time\` (or the shorthand \`:any-valid-time\`); without it the query fails with INT-026. Each per-fact pseudo-attribute reads the nearest earlier stored-attribute pattern with the same entity term in the query text. With no such source, parsing fails with PRS-081. For example, after \`[?e :name ?name] [?e :age ?age]\`, \`[?e :db/tx-count ?tx]\` reads the age fact’s transaction. To inspect every fact, place \`[?e ?a _]\` before its metadata.
 
 \`\`\`datalog
 [?e :db/tx-count ?tx]    ;; sequential tx counter when fact was written
@@ -195,7 +197,7 @@ If a negative cycle is detected at rule registration, the rule is rejected:
 
 #### \`or\` — match any branch
 
-All branches must introduce the same set of new variables. Use \`(and ...)\` to group multiple clauses into one branch.
+Inside an \`or\` branch, a \`not\` or nested \`or\` can use a variable bound by an earlier expression in that branch. All branches must introduce the same set of new variables. Use \`(and ...)\` to group multiple clauses into one branch.
 
 \`\`\`datalog
 (query [:find ?e :where [?e :tag ?_t] (or [?e :tag :red] [?e :tag :blue])])
@@ -220,7 +222,7 @@ Each branch may contain any where-clause: patterns, rule invocations, \`not\`, \
 
 Scalar aggregates appear in \`:find\` as \`(func ?var)\`. All aggregates skip \`nil\` values silently.
 
-**Supported:** \`count\`, \`count-distinct\`, \`sum\`, \`sum-distinct\`, \`min\`, \`max\`
+**Supported:** \`count\`, \`count-distinct\`, \`sum\`, \`sum-distinct\`, \`avg\`, \`min\`, \`max\`
 
 \`\`\`datalog
 (query [:find ?dept (count ?e) :where [?e :dept ?dept]])
@@ -231,15 +233,16 @@ Scalar aggregates appear in \`:find\` as \`(func ?var)\`. All aggregates skip \`
 Plain variables in \`:find\` become grouping keys. \`:with ?var\` adds a variable to the grouping key without outputting it — prevents collapsing rows with the same aggregated values but different identities.
 
 **Type rules:**
-- \`sum\` / \`sum-distinct\`: Integer inputs → Integer result; any Float input → Float result. Non-numeric non-null → runtime error.
-- \`min\` / \`max\`: Integer, Float, or String. Mixing Integer and Float → runtime error.
+- \`sum\` / \`sum-distinct\`: Integer inputs → Integer result; any Float input → Float result. Skip nonnumeric inputs.
+- \`avg\`: Mean of the numeric values as a Float, or nil for a group with no numbers.
+- \`min\` / \`max\`: Compare all non-nil values in Minigraf’s total order.
 
 **Empty-result semantics:**
 
 | Aggregate | No bindings, no grouping | No bindings, with grouping |
 |-----------|--------------------------|---------------------------|
 | \`count\` / \`count-distinct\` | \`[[0]]\` | empty |
-| \`sum\` / \`min\` / \`max\` | empty | empty |
+| \`sum\` / \`avg\` / \`min\` / \`max\` | empty | empty |
 
 ### Window Functions
 
@@ -267,7 +270,7 @@ Plain variables in \`:find\` become grouping keys. \`:with ?var\` adds a variabl
 
 When \`:find\` mixes plain aggregates and window functions, aggregation runs first (collapsing rows), then window functions annotate the collapsed rows.
 
-**Type rules:** \`rank\` / \`row-number\` always return Integer. \`count\` always returns Integer. \`sum\` / \`avg\`: Integer inputs → Integer/Float; any Float → Float. \`min\` / \`max\`: Integer, Float, or String; mixing Integer and Float → runtime error.
+**Type rules:** \`rank\` / \`row-number\` always return Integer. \`count\` always returns Integer. \`sum\` / \`avg\`: Integer inputs → Integer/Float; any Float → Float. \`min\` / \`max\`: compare non-nil values in the same total order as scalar min and max.
 
 ### Arithmetic & Predicate Expressions
 
@@ -381,11 +384,12 @@ All branches of \`(or ...)\` must introduce the **same set** of new variable nam
 
 ### User-Defined Functions
 
-Custom aggregates and predicate functions can be registered via the Rust API and then used in queries exactly like built-ins.
+The host application can register functions before a query opens (\`BrowserDb.registerAggregate\` and \`BrowserDb.registerPredicate\`). The playground has no custom functions registered.
 
 **Custom aggregates** — usable in \`:find\` grouping and \`:over\` window clauses:
 
 \`\`\`datalog
+;; Without a registered geomean, these examples raise QRY-010 and QRY-011 respectively.
 (query [:find (geomean ?score) :where [?e :score ?score]])
 (query [:find ?dept (geomean ?score :over (:partition-by ?dept :order-by ?score))
         :where [?e :dept ?dept] [?e :score ?score]])
@@ -397,15 +401,15 @@ Custom aggregates and predicate functions can be registered via the Rust API and
 (query [:find ?e :where [?e :email ?addr] [(email? ?addr)]])
 \`\`\`
 
-Unknown function names are not rejected at parse time — validation is deferred to execution. If the name is unregistered when the query runs, the executor returns an error with a clear message.
+Minigraf resolves function names when the query opens, even on an empty database. An unknown aggregate raises QRY-010. An unknown window function raises QRY-011. An unknown predicate such as \`email?\` raises QRY-007, including inside \`not\`, \`not-join\` and \`or\` branches that receive no rows.
 
 ### Constraints & Limits
 
-- **Max fact size (file-backed):** 4 080 serialised bytes. In-memory databases have no limit.
+- **File-backed size limits:** 4,068 bytes per string value and 1,024 bytes per attribute name or keyword value. In-memory databases have no such limits.
 - **Entities:** UUIDs internally; keywords in the playground resolve to stable per-session UUIDs.
 - **Timestamps:** UTC ISO 8601 — \`"2024-01-15T10:00:00Z"\` or date-only \`"2024-01-15"\`.
 - **Stratified negation** (\`not\` / \`not-join\`) supported; negative cycles rejected at rule registration.
-- **Scalar aggregation** (\`count\`, \`count-distinct\`, \`sum\`, \`sum-distinct\`, \`min\`, \`max\`, \`:with\`) supported.
+- **Scalar aggregation** (\`count\`, \`count-distinct\`, \`sum\`, \`sum-distinct\`, \`avg\`, \`min\`, \`max\`, \`:with\`) supported.
 - **Window functions** (\`sum\`, \`count\`, \`min\`, \`max\`, \`avg\`, \`rank\`, \`row-number\`) supported; use \`:over (:partition-by ... :order-by ...)\` in \`:find\`.
 - **Arithmetic & predicate expressions** supported.
 - **Disjunction** (\`or\` / \`or-join\`) supported.
