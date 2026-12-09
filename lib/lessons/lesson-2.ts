@@ -14,7 +14,7 @@ export const lesson2: Lesson = {
            [:plato :name "Plato"]])
 
 (rule [(mortal ?who) [?who :kind :human]])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'rule', columns: [], rows: [] },
       hints: [
         'Rules use the form `(rule [(head ...) body-clause...])`.',
         'The body clause here is a normal triple pattern: `[?who :kind :human]`.',

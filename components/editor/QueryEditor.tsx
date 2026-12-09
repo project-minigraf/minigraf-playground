@@ -4,13 +4,12 @@ import CodeMirror from '@uiw/react-codemirror'
 import { Decoration, type DecorationSet, EditorView } from '@codemirror/view'
 import { StateEffect, StateField } from '@codemirror/state'
 import { datalogLanguage } from './datalog-lang'
-import { useMinigraf } from '@/hooks/useMinigraf'
-import type { QueryResult } from '@/lib/types'
+import type { QueryResult, UseMinigrafReturn } from '@/lib/types'
 import { encodeQuery } from '@/lib/share'
 import { visualizerUrl } from '@/lib/visualizer'
 import { trackEvent } from '@/lib/analytics'
 
-// CodeMirror state machinery for error line highlighting
+// CodeMirror state for highlighting the line with a query error
 const addErrorLine = StateEffect.define<number>()   // 1-based line number
 const clearErrorLine = StateEffect.define<null>()
 
@@ -30,6 +29,7 @@ const errorLineField = StateField.define<DecorationSet>({
 })
 
 interface QueryEditorProps {
+  engine: UseMinigrafReturn
   value: string
   onChange: (value: string) => void
   onResult: (result: QueryResult, queryCode?: string) => void
@@ -38,8 +38,8 @@ interface QueryEditorProps {
   visualizerTitle?: string
 }
 
-export function QueryEditor({ value, onChange, onResult, onError, visualizerTitle = 'Minigraf Playground' }: QueryEditorProps) {
-  const { status, error: wasmError, query } = useMinigraf('sandbox')
+export function QueryEditor({ engine, value, onChange, onResult, onError, visualizerTitle = 'Minigraf Playground' }: QueryEditorProps) {
+  const { status, error: wasmError, query } = engine
   const [queryError, setQueryError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const viewRef = useRef<EditorView | null>(null)

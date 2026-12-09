@@ -5,6 +5,7 @@ export type TutorContext = {
   queryResult: QueryResult | null
   queryError: string | null
   diff: TutorDiff | null
+  lessonAccepted?: boolean
   lessonStep: LessonStep | null
   conversationHistory: ChatMessage[]
 }
@@ -13,6 +14,7 @@ export function buildTutorContext(opts: {
   query: string
   result: QueryResult | null
   error: string | null
+  lessonAccepted?: boolean
   lessonStep: LessonStep | null
   conversationHistory: ChatMessage[]
 }): TutorContext {
@@ -27,6 +29,7 @@ export function buildTutorContext(opts: {
     queryError: opts.error,
     diff,
     lessonStep: opts.lessonStep,
+    lessonAccepted: opts.lessonAccepted,
     conversationHistory: opts.conversationHistory,
   }
 }
@@ -46,14 +49,19 @@ export function computeDiff(
 
 export function buildNarratePayload(ctx: TutorContext): string {
   const parts: string[] = []
-  if (ctx.lessonStep) parts.push(`Current lesson step: ${ctx.lessonStep.instruction}`)
+  if (ctx.lessonStep) parts.push(`Lesson step when this query ran: ${ctx.lessonStep.instruction}`)
+  if (ctx.lessonAccepted !== undefined) {
+    parts.push(ctx.lessonAccepted
+      ? 'This attempt completed that step.'
+      : 'This attempt did not advance lesson progress.')
+  }
   parts.push(`User's query:\n\`\`\`datalog\n${ctx.query}\n\`\`\``)
   if (ctx.queryError) {
     parts.push(`Query error: ${ctx.queryError}`)
   } else if (ctx.diff) {
     const { missing, unexpected } = ctx.diff
-    if (missing.length === 0 && unexpected.length === 0) {
-      parts.push('Result matches expected output. The query is correct.')
+    if (missing.length === 0 && unexpected.length === 0 && ctx.lessonAccepted !== false) {
+      parts.push('The result rows match the expected output for this attempt.')
     } else {
       if (missing.length > 0) parts.push(`Missing tuples (expected but not in result): ${missing.map((r) => `[${r.join(', ')}]`).join(', ')}`)
       if (unexpected.length > 0) parts.push(`Unexpected tuples (in result but not expected): ${unexpected.map((r) => `[${r.join(', ')}]`).join(', ')}`)

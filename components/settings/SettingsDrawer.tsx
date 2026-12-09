@@ -1,4 +1,5 @@
 'use client'
+import { TUTOR_MODELS, FREE_TUTOR_MODEL, tutorModel } from '@/lib/tutor-models'
 import { useState, useEffect, useCallback } from 'react'
 import { getSessionPrefs, setSessionPrefs, getApiKey, setApiKey, clearApiKey } from '@/lib/storage'
 import type { Provider } from '@/lib/types'
@@ -10,14 +11,6 @@ const PROVIDERS: { id: Provider; name: string }[] = [
   { id: 'xai', name: 'xAI Grok' },
   { id: 'groq', name: 'Groq (free)' },
 ]
-
-const MODELS: Record<Provider, string[]> = {
-  anthropic: ['claude-haiku-4-5', 'claude-sonnet-4-6'],
-  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro'],
-  openai: ['gpt-4.1-nano', 'gpt-4.1-mini', 'gpt-4.1'],
-  xai: ['grok-3-mini', 'grok-3'],
-  groq: ['qwen/qwen3.6-27b'],
-}
 
 interface SettingsDrawerProps {
   onClose: () => void
@@ -35,7 +28,7 @@ export function SettingsDrawer({ onClose }: SettingsDrawerProps) {
     getSessionPrefs().then((prefs) => {
       const p = prefs?.provider || 'groq'
       setProvider(p)
-      setModel(prefs?.model || MODELS[p][0])
+      setModel(tutorModel(p, prefs?.model))
       return getApiKey(p)
     }).then((key) => {
       setApiKeyState(key || '')
@@ -45,7 +38,7 @@ export function SettingsDrawer({ onClose }: SettingsDrawerProps) {
 
   const handleProviderChange = useCallback((p: Provider) => {
     setProvider(p)
-    setModel(MODELS[p][0])
+    setModel(tutorModel(p))
     setTestStatus('idle')
     getApiKey(p).then((key) => {
       setApiKeyState(key || '')
@@ -97,8 +90,8 @@ export function SettingsDrawer({ onClose }: SettingsDrawerProps) {
     setTestStatus('idle')
     // Reset to groq when clearing key - no key = no paid provider
     setProvider('groq')
-    setModel(MODELS['groq'][0])
-    await setSessionPrefs({ provider: 'groq', model: MODELS['groq'][0], mode: undefined })
+    setModel(FREE_TUTOR_MODEL)
+    await setSessionPrefs({ provider: 'groq', model: FREE_TUTOR_MODEL, mode: undefined })
   }, [provider])
 
   const handleSave = useCallback(async () => {
@@ -118,8 +111,10 @@ export function SettingsDrawer({ onClose }: SettingsDrawerProps) {
 
       <div className="mb-4 p-3 bg-blue-900/30 border border-blue-800 rounded text-blue-200 text-sm">
         {provider === 'anthropic'
-          ? 'Your API key is stored only in this browser. Because Anthropic\'s API does not support direct browser access, it is relayed through our server to reach Anthropic. It is never logged or stored server-side.'
-          : `Your API key is stored only in this browser and sent directly to ${PROVIDERS.find(p => p.id === provider)?.name} to authenticate your requests. It never touches Minigraf's servers.`
+          ? 'The Playground saves your Anthropic key in this browser and sends it through the Playground server to Anthropic for tutor requests and connection tests.'
+          : provider === 'groq'
+            ? 'The free Groq option does not need a personal key. If you save one, tutor requests currently send it to the Playground server.'
+            : `The Playground saves your key in this browser. Requests that use it go directly to ${PROVIDERS.find(p => p.id === provider)?.name}.`
         }
       </div>
 
@@ -144,7 +139,7 @@ export function SettingsDrawer({ onClose }: SettingsDrawerProps) {
             onChange={(e) => setModel(e.target.value)}
             className="w-full bg-gray-800 text-white border border-gray-700 rounded px-3 py-2"
           >
-            {MODELS[provider].map((m) => (
+            {TUTOR_MODELS[provider].map((m) => (
               <option key={m} value={m}>{m}</option>
             ))}
           </select>

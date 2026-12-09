@@ -52,8 +52,8 @@ const SETUP = `; Stations
 // to :valid-at filters in Minigraf).
 //
 // Transaction log:
-//   tx 1 — stations (unbounded eternal reference)
-//   tx 2 — lines (unbounded eternal reference)
+//   tx 1 — stations (no valid-time bounds)
+//   tx 2 — lines (no valid-time bounds)
 //   tx 3 — all base stops with valid-from "2025-01-01" (service start)
 //           Bay Harbor initially open-ended (no valid-to)
 //   tx 4 — future route extension: Oak Grove added to Red Line from 2025-09-01
@@ -247,7 +247,7 @@ The Oak Grove extension was announced and recorded in advance with \`{:valid-fro
         'At `:valid-at "2025-08-01"` the Oak Grove stop fact `{:valid-from "2025-09-01"}` has not yet become valid — its window starts one month later. Only three Red Line stations appear.',
         'At `:valid-at "2025-10-01"` the window is open and `:grove` appears as the fourth Red Line station keyword.',
       ],
-      successMessage: 'Post-extension snapshot: :grove joins the Red Line from 2025-09-01.',
+      successMessage: 'Oak Grove joins the Red Line on September 1, 2025.',
     },
     {
       id: 't2-s2',
@@ -284,11 +284,9 @@ These queries use no \`:valid-at\` filter, so the engine uses today as the valid
     },
     {
       id: 't2-s3',
-      instruction: `## Step 3: Combine both axes for a complete audit
+      instruction: `## Step 3: Compare earlier and current records
 
-Combining \`:as-of N\` with \`:valid-at "date"\` answers "what did the database believe at transaction N about the world on date D?" — the gold standard for temporal audits.
-
-At transaction 3, the suspension had not been recorded. Querying the Blue Line valid at 2025-04-01 at that snapshot still showed Bay Harbor — because the database did not yet know about the suspension. The current view (including the retroactive correction from tx 5–6) excludes Bay Harbor from the same date.
+For April 1, 2025, the view at transaction 3 includes Bay Harbor. The latest view excludes it because transactions 5 and 6 recorded the suspension.
 
 The queries return station keywords rather than names because \`:valid-at\` filters out facts with no valid-time bounds, which includes the station name facts.`,
       starterCode: `${SETUP_L2}
@@ -325,7 +323,7 @@ Use \`:as-of\` and \`:valid-at\` to trace when Oak Grove first becomes visible o
 - \`:as-of 3 :valid-at "2025-10-01"\` — extension not yet recorded → no \`:grove\`
 - Current \`:valid-at "2025-10-01"\` — extension recorded → \`:grove\` appears
 
-You can also explore Bay Harbor's visibility at different valid-at dates to see exactly when it becomes invisible.
+Try dates before and after March 1 to see when the query stops returning Bay Harbor.
 
 This step is open-ended — the tutor will give feedback.`,
       starterCode: `${SETUP_L2}
@@ -346,7 +344,7 @@ This step is open-ended — the tutor will give feedback.`,
         'At `:as-of 3` the extension (tx 4) has not been applied — no Oak Grove stop fact exists in that snapshot regardless of the valid-at date.',
         'The current view includes tx 4. At `:valid-at "2025-10-01"` the `valid-from "2025-09-01"` window is open, so `:grove` appears.',
       ],
-      successMessage: 'You traced the route extension across both the transaction and valid-time axes.',
+      successMessage: 'You checked when Oak Grove was added to the database and when service began.',
     },
   ],
 }
@@ -375,7 +373,7 @@ Running only rules produces no result rows — rules register derived predicates
        [?s1 :stop/line ?line] [?s1 :stop/station ?a] [?s1 :stop/order ?o1]
        [?s2 :stop/line ?line] [?s2 :stop/station ?b] [?s2 :stop/order ?o2]
        [(> ?o1 ?o2)]])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'rule', columns: [], rows: [] },
       hints: [
         'Two rules with the same head act as a union: `same-line` holds if either rule body is satisfied. Together `[(< ?o1 ?o2)]` and `[(> ?o1 ?o2)]` cover all distinct station pairs on a shared line.',
         'Rules alone return no rows — they register predicates for use in `(query ...)` calls. Add a query in the next step to see results.',
@@ -599,7 +597,7 @@ This step is open-ended — the tutor will give feedback.`,
 const lesson5: Lesson = {
   id: 'transit-5',
   title: 'Aggregates',
-  description: 'Count stops per line, measure station connectivity, and tally weekend coverage.',
+  description: 'Count stops per line, lines per station, and weekend stops per line.',
   steps: [
     {
       id: 't5-s1',

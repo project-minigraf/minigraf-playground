@@ -52,8 +52,8 @@ const SETUP = `; Departments — :ops and :legal have no employees (drives negat
            [:dave :employee/project :proj-beta]])`
 
 // Lesson 2 variant: Frank's dept/manager use per-fact valid-time for the reorg.
-// Eve salary starts permanent then is corrected retroactively with a retract and bounded asserts,
-// so :as-of queries can show what the DB believed before the correction.
+// Eve starts with a salary that has no end date. Retract it and assert dated values.
+// Use :as-of to see the salary recorded before the correction.
 const SETUP_L2 = `; Departments
 (transact [[:eng :dept/name "Engineering"]
            [:mktg :dept/name "Marketing"]
@@ -227,7 +227,7 @@ const lesson2: Lesson = {
   id: 'org-chart-2',
   title: 'Bi-temporal history',
   description:
-    'Understand when to use valid time (what was true in the world) versus transaction time (what did the database believe), and how to combine both axes for complete temporal audits.',
+    'Use valid time to choose when a fact applied and transaction time to choose when the database recorded it. You can use both in one query.',
   steps: [
     {
       id: 'o2-s1',
@@ -290,11 +290,9 @@ Eve's salary was recorded as 85,000 permanently in transaction 2. Transactions 4
     },
     {
       id: 'o2-s3',
-      instruction: `## Step 3: Combine both axes for a full temporal audit
+      instruction: `## Step 3: Compare earlier and current records
 
-Combining \`:as-of N\` with \`:valid-at "date"\` lets you ask "what did the database believe at transaction N about the world on date D?" — the gold standard for temporal audits and compliance checks.
-
-The queries below show Frank's department at a specific valid-time date, both through the lens of an early transaction snapshot and through the current view.`,
+Use \`:as-of N\` with \`:valid-at "date"\` to see what the database had recorded about a date by transaction N. The queries below compare Frank's department as of transaction 2 with the latest view.`,
       starterCode: `${SETUP_L2}
 
 ; At tx 2, the post-reorg transaction (tx 3) had not yet been applied.
@@ -316,7 +314,7 @@ The queries below show Frank's department at a specific valid-time date, both th
         'At `:as-of 2`, the database only knows about transactions 1 and 2. Transaction 3 (the post-reorg open-ended fact) has not been applied, so no dept fact covers 2025-10-01.',
         'The current view includes all 6 transactions. Transaction 3 asserted `:frank :employee/department :eng` from 2025-07-01 with no valid-to, so it covers 2025-10-01.',
       ],
-      successMessage: 'Bi-temporal audit complete: empty at tx-2 snapshot, :eng in the current view.',
+      successMessage: 'Transaction 2 shows no department on that date. The latest view shows :eng.',
     },
     {
       id: 'o2-s4',
@@ -363,7 +361,7 @@ Running only rules produces no result rows — rules register derived predicates
 
 (rule [(reports-to ?emp ?mgr) [?emp :employee/manager ?mgr]])
 (rule [(reports-to ?emp ?mgr) [?emp :employee/manager ?mid] (reports-to ?mid ?mgr)])`,
-      expectedResult: { columns: [], rows: [] },
+      expectedResult: { kind: 'rule', columns: [], rows: [] },
       hints: [
         'The base case anchors the recursion: a direct `:employee/manager` fact is the simplest form of reports-to.',
         'Running rules alone returns no rows — the rules define derived predicates. Add a `(query ...)` in the next step to see results.',
@@ -446,7 +444,7 @@ This step is open-ended — the tutor will give feedback.`,
         'At `:valid-at "2025-01-01"` Frank was in Operations reporting to Alice — the base case should include him as a direct report.',
         'At `:valid-at "2025-10-01"` Frank is in Engineering under Bob, so he appears in Bob\'s subtree but reaches Alice only via the recursive case (Frank → Bob → Alice).',
       ],
-      successMessage: 'You combined recursive rules with temporal queries to audit the reporting chain across time.',
+      successMessage: 'The same rule shows who reports to whom at different dates.',
     },
   ],
 }
@@ -454,7 +452,7 @@ This step is open-ended — the tutor will give feedback.`,
 const lesson4: Lesson = {
   id: 'org-chart-4',
   title: 'Negation',
-  description: 'Use not and not-join to find employees and departments defined by the absence of a relationship.',
+  description: 'Use not and not-join to find departments without employees and employees without managers.',
   steps: [
     {
       id: 'o4-s1',

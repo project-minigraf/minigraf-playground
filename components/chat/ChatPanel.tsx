@@ -1,9 +1,11 @@
 'use client'
+import { tutorRequestBody, tutorResponseText } from '@/lib/tutor-models'
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { Trash2, Copy, Check, Play } from 'lucide-react'
+import { DOCS_INSTRUCTIONS, lookupTutorDocs, questionWithDocs } from '@/lib/tutor-docs'
 
 function CodeBlock({ language, children, onRun }: { language: string; children: React.ReactNode; onRun?: (code: string) => void }) {
   const [copied, setCopied] = useState(false)
@@ -86,20 +88,23 @@ function createCodeRenderer(onRunQuery?: (code: string) => void) {
 }
 
 function buildIntroPrompt(
-  introContext: { lessonTitle?: string; lessonGoals?: string; currentStep?: string; completedOpenStep?: { instruction: string; code: string } } | undefined,
+  introContext: ChatPanelProps['introContext'],
   isFirstConversationMessage: boolean
 ): string {
   if (introContext?.completedOpenStep) {
     const { instruction, code } = introContext.completedOpenStep
     if (introContext.currentStep) {
-      return `The user just finished the open-ended step below and ran this code. In 1-2 sentences, briefly acknowledge what they built. Then in 1-2 sentences, introduce the next step. Do not re-introduce yourself or greet them again.\n\nCompleted step: ${instruction}\n\nTheir code:\n\`\`\`datalog\n${code}\n\`\`\`\n\nNext task: ${introContext.currentStep}`
+      return `The learner ran a query and marked this open-ended step complete. The app did not grade the exercise. In 1-2 sentences, give brief feedback based on the code; do not claim the answer was verified. Then briefly introduce the next step. Do not re-introduce yourself or greet them again.\n\nCompleted step: ${instruction}\n\nTheir code:\n\`\`\`datalog\n${code}\n\`\`\`\n\nNext task: ${introContext.currentStep}`
     }
-    return `The user just finished the final open-ended step below and ran this code. In 2-3 sentences, acknowledge what they built and congratulate them on completing the lesson. Do not re-introduce yourself.\n\nCompleted step: ${instruction}\n\nTheir code:\n\`\`\`datalog\n${code}\n\`\`\``
+    return `The learner ran a query and marked this final open-ended step complete. The app did not grade the exercise. In 2-3 sentences, give brief feedback based on the code and acknowledge the recorded lesson completion without claiming the answer was verified. Do not re-introduce yourself.\n\nCompleted step: ${instruction}\n\nTheir code:\n\`\`\`datalog\n${code}\n\`\`\``
+  }
+  if (introContext?.lessonComplete) {
+    return `The application reports that all steps in "${introContext.lessonTitle}" are complete. Acknowledge completion briefly and offer a recap or further practice. Do not restart the lesson or suggest any remaining required step.`
   }
   if (introContext?.lessonTitle) {
     const goalsLine = introContext.lessonGoals ? ` It covers: ${introContext.lessonGoals}.` : ''
     const stepLine = introContext.currentStep ? `\n\nThe user's current task is:\n${introContext.currentStep}` : ''
-    if (isFirstConversationMessage) {
+    if (isFirstConversationMessage && !introContext.completedCount) {
       return `The user is starting the lesson "${introContext.lessonTitle}".${goalsLine}${stepLine}\n\nIn 2-3 sentences, introduce yourself once, describe what they will learn, and guide them through the current task.`
     }
     return `The user is continuing the lesson "${introContext.lessonTitle}".${goalsLine}${stepLine}\n\nIn 1-2 sentences, guide them through the current task. Do not re-introduce yourself, greet them again, or repeat a generic tutor opening.`
@@ -121,7 +126,8 @@ interface ChatPanelProps {
   model: string
   systemPrompt: string
   tutorPayload?: string | null
-  introContext?: { lessonTitle?: string; lessonGoals?: string; currentStep?: string; completedOpenStep?: { instruction: string; code: string } }
+  introContext?: { lessonTitle?: string; lessonGoals?: string; currentStep?: string; completedCount?: number; lessonComplete?: boolean; completedOpenStep?: { instruction: string; code: string } }
+  chatReady?: boolean
   introEnabled?: boolean
   introTrigger?: string | number
   onOpenSettings: () => void
@@ -156,17 +162,6 @@ function getAuthHeader(provider: string, apiKey: string): Record<string, string>
   }
 }
 
-function getProviderBody(provider: string, messages: { role: string; content: string }[], model: string): Record<string, unknown> {
-  const base = { model, messages, max_tokens: 64 }
-  switch (provider) {
-    case 'anthropic':
-    case 'openai':
-    case 'xai':
-    case 'groq': return base
-    case 'gemini': return { contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) }
-    default: return base
-  }
-}
 
 export function ChatPanel({
   chatKey,
@@ -175,6 +170,7 @@ export function ChatPanel({
   systemPrompt,
   tutorPayload,
   introContext,
+  chatReady = true,
   introEnabled,
   introTrigger,
   onOpenSettings,
@@ -194,12 +190,30 @@ export function ChatPanel({
 
   type LLMMessage = { role: 'user' | 'assistant' | 'system'; content: string }
 
-  const callLLM = useCallback(async (allMessages: LLMMessage[]) => {
+  const callLLM = useCallback(async (allMessages: LLMMessage[], question?: string) => {
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
     setLoading(true)
-    abortRef.current = new AbortController()
 
     try {
+      if (question) {
+        const version = process.env.NEXT_PUBLIC_MINIGRAF_DOCS_VERSION ?? ''
+        const sources = await lookupTutorDocs(question, version, controller.signal)
+        if (controller.signal.aborted) return
+        if (sources.length) {
+          const at = allMessages.findIndex(message => message.role !== 'system')
+          const offset = at === -1 ? allMessages.length : at
+          allMessages = [
+            ...allMessages.slice(0, offset),
+            { role: 'system', content: DOCS_INSTRUCTIONS },
+            ...allMessages.slice(offset, -1),
+            { role: 'user', content: questionWithDocs(allMessages[allMessages.length - 1].content, sources, version) },
+          ]
+        }
+      }
       const userKey = await getApiKey(provider as Provider)
+      if (controller.signal.aborted) return
 
       // Can't call Anthropic directly from browser - need proxy
       // If no userKey for Anthropic, we can't proceed
@@ -214,13 +228,13 @@ export function ChatPanel({
       if (isDirectCall) {
         const url = getProviderUrl(provider, model, userKey)
         const headers = { ...getAuthHeader(provider, userKey), 'Content-Type': 'application/json' }
-        const body = getProviderBody(provider, allMessages, model)
+        const body = tutorRequestBody(provider, allMessages, model)
 
         const res = await fetch(url, {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
-          signal: abortRef.current.signal,
+          signal: controller.signal,
         })
 
         if (!res.ok) {
@@ -228,21 +242,9 @@ export function ChatPanel({
           throw new Error(err.message || `API error: ${res.status}`)
         }
 
-        const data = await res.json() as Record<string, unknown>
-        let text = ''
-
-        if (provider === 'gemini') {
-          const candidates = data.candidates as unknown[] | undefined
-          const firstCandidate = candidates?.[0] as Record<string, unknown> | undefined
-          const candidateContent = firstCandidate?.content as Record<string, unknown> | undefined
-          const parts = candidateContent?.parts as unknown[] | undefined
-          text = parts?.[0] as string ?? ''
-        } else {
-          const choices = data.choices as unknown[] | undefined
-          const firstChoice = choices?.[0] as Record<string, unknown> | undefined
-          const message = firstChoice?.message as Record<string, unknown> | undefined
-          text = message?.content as string ?? ''
-        }
+        const text = tutorResponseText(provider, await res.json())
+        if (controller.signal.aborted) return
+        if (!text.trim()) throw new Error('The model returned no reply. Try again or choose another model in Settings.')
 
         const assistantMsg: StoredChatMessage = { role: 'assistant', content: text, timestamp: Date.now() }
         setMessages((prev) => [...prev, assistantMsg])
@@ -255,7 +257,7 @@ export function ChatPanel({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(proxyBody),
-          signal: abortRef.current.signal,
+          signal: controller.signal,
         })
 
         if (res.status === 429) {
@@ -268,6 +270,7 @@ export function ChatPanel({
           throw new Error(err.message || 'Request failed')
         }
 
+        if (controller.signal.aborted) return
         const reader = res.body?.getReader()
         if (!reader) throw new Error('No response body')
 
@@ -280,6 +283,10 @@ export function ChatPanel({
         while (true) {
           const { done, value } = await reader.read()
           if (done) break
+          if (controller.signal.aborted) {
+            await reader.cancel().catch(() => {})
+            break
+          }
           const chunk = decoder.decode(value, { stream: true })
           assistantContent += chunk
           setMessages((prev) => {
@@ -290,7 +297,7 @@ export function ChatPanel({
         }
       }
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return
+      if (controller.signal.aborted || (err as Error).name === 'AbortError') return
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'
       const errorContent = errorMsg.includes('429') || errorMsg.includes('free_quota')
         ? 'Free quota used up. Add your own API key for unlimited access.'
@@ -301,7 +308,7 @@ export function ChatPanel({
         setShowAnonBanner(true)
       }
     } finally {
-      setLoading(false)
+      if (abortRef.current === controller) setLoading(false)
     }
   }, [provider, model, setShowAnonBanner])
 
@@ -318,6 +325,7 @@ export function ChatPanel({
       prevChatKeyRef.current = chatKey
 
       if (isNewConversation) {
+        abortRef.current?.abort()
         setMessages([])
         await clearChatHistory(chatKey)
       }
@@ -367,7 +375,7 @@ export function ChatPanel({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const rawInput = input.trim()
-    if (!rawInput || loading) return
+    if (!rawInput || loading || !chatReady) return
     trackEvent('tutor_message_sent')
 
     const userInput = formatInput(rawInput)
@@ -395,7 +403,7 @@ export function ChatPanel({
 
     allMessages.push({ role: 'user', content: userInput })
 
-    await callLLM(allMessages)
+    await callLLM(allMessages, rawInput)
   }
 
   const handleClear = async () => {
@@ -475,9 +483,9 @@ export function ChatPanel({
                 handleSubmit(e as unknown as React.FormEvent)
               }
             }}
-            placeholder="Ask about the graph... (Shift+Enter for new line)"
+            placeholder={chatReady ? 'Ask about the graph... (Shift+Enter for new line)' : 'Loading the tutor context…'}
             className="flex-1 bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none"
-            disabled={loading}
+            disabled={loading || !chatReady}
           />
           {loading ? (
             <button
@@ -490,7 +498,7 @@ export function ChatPanel({
           ) : (
             <button
               type="submit"
-              disabled={!input.trim()}
+              disabled={!input.trim() || !chatReady}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 disabled:cursor-not-allowed rounded text-white text-sm font-medium transition-colors"
             >
               Send

@@ -2,6 +2,7 @@ export type Provider = 'gemini' | 'anthropic' | 'openai' | 'xai' | 'groq'
 
 export type QueryResult = {
   kind?: 'query' | 'mutation' | 'rule' | 'empty'
+  registeredRule?: true
   columns: string[]
   rows: string[][]
   executionTimeMs: number
@@ -25,7 +26,7 @@ export type LessonStep = {
   id: string
   instruction: string
   starterCode: string
-  expectedResult?: { columns: string[]; rows: string[][] }
+  expectedResult?: { kind?: 'rule' | 'mutation'; columns: string[]; rows: string[][] }
   hints: string[]
   successMessage: string
 }

@@ -126,4 +126,26 @@ describe('ChatPanel lesson intro', () => {
       ]),
     })
   })
+  it('asks for a recap after a final checked step rather than another task', async () => {
+    render(<ChatPanel chatKey="lesson-1" provider="openai" model="gpt-test" systemPrompt="system"
+      introEnabled introTrigger="complete" introContext={{ lessonTitle: 'Rules', lessonComplete: true, completedCount: 2 }}
+      onOpenSettings={() => {}} />)
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    const [, request] = (global.fetch as jest.Mock).mock.calls[0]
+    const prompt = JSON.parse(request.body as string).messages.at(-1).content
+    expect(prompt).toContain('all steps in "Rules" are complete')
+    expect(prompt).not.toContain('starting the lesson')
+  })
+
+  it('resumes an unfinished lesson without treating it as new', async () => {
+    render(<ChatPanel chatKey="lesson-1" provider="openai" model="gpt-test" systemPrompt="system"
+      introEnabled introTrigger="step-2" introContext={{ lessonTitle: 'Rules', currentStep: 'Use the rule', completedCount: 1 }}
+      onOpenSettings={() => {}} />)
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    const [, request] = (global.fetch as jest.Mock).mock.calls[0]
+    const prompt = JSON.parse(request.body as string).messages.at(-1).content
+    expect(prompt).toContain('continuing the lesson')
+    expect(prompt).toContain('Use the rule')
+  })
+
 })

@@ -4,7 +4,7 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { initSync, BrowserDb } from '@minigraf/browser'
-import { normalizeExecutionResults, splitForms } from '@/lib/minigraf-execution'
+import { hasEditedLessonProgram, normalizeExecutionResults, splitForms } from '@/lib/minigraf-execution'
 import { TUTORIALS } from '@/lib/lessons'
 
 // Init WASM once for the whole suite
@@ -45,3 +45,24 @@ for (const tutorial of TUTORIALS) {
     }
   })
 }
+
+describe('Open-ended starters', () => {
+  function findStep(stepId: string) {
+    return TUTORIALS.flatMap(t => t.lessons).flatMap(l => l.steps).find(s => s.id === stepId)!
+  }
+
+  it('does not treat the supplied movie example as learner work', async () => {
+    const { starterCode } = findStep('l1-s4')
+    expect((await runStep(starterCode)).kind).toBe('query')
+    expect(hasEditedLessonProgram(starterCode, starterCode)).toBe(false)
+  })
+
+  it('does not execute the commented Org Chart example but accepts its runnable version', async () => {
+    const { starterCode } = findStep('o3-s4')
+    expect((await runStep(starterCode)).kind).not.toBe('query')
+    const edited = starterCode.replace(/(^; )(\(query[\s\S]*)/m,
+      (_match, _prefix, query: string) => query.replace(/^; /gm, ''))
+    expect(hasEditedLessonProgram(edited, starterCode)).toBe(true)
+    expect((await runStep(edited)).kind).toBe('query')
+  })
+})
