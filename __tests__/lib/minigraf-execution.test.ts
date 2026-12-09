@@ -1,4 +1,10 @@
-import { normalizeExecutionResults } from '@/lib/minigraf-execution'
+import { normalizeExecutionResults, splitForms } from '@/lib/minigraf-execution'
+
+it('ignores delimiters in lesson comments and quoted values when splitting commands', () => {
+  const write = '(transact [[:p :label "left(;"] ; ignored )\n [:p :score 2]])'
+  const read = '(query [:find ?v :where [:p :label ?v]])'
+  expect(splitForms(`; listings (per-seller pricing)\n${write}\n${read}`)).toEqual([write, read])
+})
 
 describe('normalizeExecutionResults', () => {
   it('treats transact output as a mutation with no result rows', () => {
